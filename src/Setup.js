@@ -18,8 +18,10 @@ function setup() {
       .setAllowInvalid(false)
       .build()
   );
-  users.setColumnWidth(USER_COLS.userId + 1, 280);
-  users.setColumnWidth(USER_COLS.name + 1, 200);
+  users.setColumnWidth(USER_COLS.name + 1, 220);
+  users.setColumnWidth(USER_COLS.position + 1, 160);
+  users.setColumnWidth(USER_COLS.userId + 1, 300);
+  users.getRange(2, USER_COLS.userId + 1, users.getMaxRows() - 1, 1).setNumberFormat('@');
 
   const reqs = ensureSheet_(ss, CONFIG.SHEETS.REQUESTS, REQ_HEADERS);
   const rows = reqs.getMaxRows() - 1;
