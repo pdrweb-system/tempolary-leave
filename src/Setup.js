@@ -1,0 +1,75 @@
+/** ติดตั้งชีตและเมนู — รัน setup() ครั้งแรกจาก Apps Script editor */
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('ระบบออกนอกสถานที่')
+    .addItem('ติดตั้ง/ซ่อมแซมชีต', 'setup')
+    .addToUi();
+}
+
+function setup() {
+  const ss = ss_();
+  ss.setSpreadsheetTimeZone(CONFIG.TIMEZONE);
+
+  const users = ensureSheet_(ss, CONFIG.SHEETS.USERS, USER_HEADERS);
+  users.getRange(2, USER_COLS.role + 1, users.getMaxRows() - 1, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireValueInList([ROLE.TEACHER, ROLE.APPROVER, ROLE.ADMIN], true)
+      .setAllowInvalid(false)
+      .build()
+  );
+  users.setColumnWidth(USER_COLS.userId + 1, 280);
+  users.setColumnWidth(USER_COLS.name + 1, 200);
+
+  const reqs = ensureSheet_(ss, CONFIG.SHEETS.REQUESTS, REQ_HEADERS);
+  const rows = reqs.getMaxRows() - 1;
+  // เก็บวันที่/เวลาเป็นข้อความ เพื่อไม่ให้ถูกแปลงรูปแบบ
+  reqs.getRange(2, REQ_COLS.date + 1, rows, 3).setNumberFormat('@');
+  reqs.getRange(2, REQ_COLS.createdAt + 1, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  reqs.getRange(2, REQ_COLS.approvedAt + 1, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  reqs.getRange(2, REQ_COLS.status + 1, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireValueInList([STATUS.PENDING, STATUS.APPROVED, STATUS.REJECTED, STATUS.CANCELLED], true)
+      .build()
+  );
+
+  // สีตามสถานะ
+  const statusRange = reqs.getRange(2, REQ_COLS.status + 1, rows, 1);
+  const colors = {};
+  colors[STATUS.PENDING] = '#FEF3C7';
+  colors[STATUS.APPROVED] = '#DCFCE7';
+  colors[STATUS.REJECTED] = '#FEE2E2';
+  colors[STATUS.CANCELLED] = '#E5E7EB';
+  reqs.setConditionalFormatRules(Object.keys(colors).map(function (s) {
+    return SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo(s)
+      .setBackground(colors[s])
+      .setRanges([statusRange])
+      .build();
+  }));
+
+  const def = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+
+  console.log('ติดตั้งเรียบร้อย: ' + ss.getUrl());
+}
+
+function ensureSheet_(ss, name, headers) {
+  const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  sh.getRange(1, 1, 1, headers.length)
+    .setValues([headers])
+    .setFontWeight('bold')
+    .setBackground('#1E3A8A')
+    .setFontColor('#FFFFFF');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+/** ทดสอบว่า token ใช้งานได้ (ดูผลใน Execution log) */
+function testLineToken() {
+  const res = UrlFetchApp.fetch(LINE_API + '/info', {
+    headers: { Authorization: 'Bearer ' + getProp_('LINE_CHANNEL_ACCESS_TOKEN') },
+    muteHttpExceptions: true,
+  });
+  console.log(res.getResponseCode() + ' ' + res.getContentText());
+}

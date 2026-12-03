@@ -1,0 +1,185 @@
+/** ตัวช่วยเรียก LINE Messaging API และสร้างข้อความ */
+
+const LINE_API = 'https://api.line.me/v2/bot';
+
+/**
+ * ตอบกลับด้วย Reply API (ฟรี ไม่นับโควตา) — replyToken ใช้ได้ครั้งเดียว และต้องตอบภายในเวลาจำกัด
+ * messages: string | object | array (สูงสุด 5 ข้อความ)
+ */
+function reply_(replyToken, messages) {
+  if (!replyToken) return;
+  const token = getProp_('LINE_CHANNEL_ACCESS_TOKEN');
+  if (!token) throw new Error('ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN ใน Script Properties');
+  const list = (Array.isArray(messages) ? messages : [messages])
+    .filter(Boolean)
+    .map(function (m) { return typeof m === 'string' ? { type: 'text', text: m } : m; })
+    .slice(0, 5);
+  const res = UrlFetchApp.fetch(LINE_API + '/message/reply', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token },
+    payload: JSON.stringify({ replyToken: replyToken, messages: list }),
+    muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) {
+    console.error('LINE reply error ' + res.getResponseCode() + ': ' + res.getContentText());
+  }
+}
+
+// ---------- Actions / Quick reply ----------
+
+function msgAction_(label, text) {
+  return { type: 'message', label: label.slice(0, 20), text: text || label };
+}
+
+function pbAction_(label, data, displayText) {
+  const a = { type: 'postback', label: label.slice(0, 20), data: data };
+  if (displayText) a.displayText = displayText;
+  return a;
+}
+
+function dtAction_(label, data, mode, extra) {
+  return Object.assign({ type: 'datetimepicker', label: label.slice(0, 20), data: data, mode: mode }, extra || {});
+}
+
+function withQuickReply_(message, actions) {
+  const m = typeof message === 'string' ? { type: 'text', text: message } : message;
+  m.quickReply = {
+    items: actions.slice(0, 13).map(function (a) { return { type: 'action', action: a }; }),
+  };
+  return m;
+}
+
+function buildData_(obj) {
+  return Object.keys(obj).map(function (k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(obj[k]);
+  }).join('&');
+}
+
+function parseData_(s) {
+  const o = {};
+  (s || '').split('&').forEach(function (p) {
+    if (!p) return;
+    const i = p.indexOf('=');
+    const k = i < 0 ? p : p.slice(0, i);
+    const v = i < 0 ? '' : p.slice(i + 1);
+    o[decodeURIComponent(k)] = decodeURIComponent(v);
+  });
+  return o;
+}
+
+// ---------- Flex ----------
+
+function statusColor_(status) {
+  switch (status) {
+    case STATUS.PENDING: return '#F59E0B';
+    case STATUS.APPROVED: return '#16A34A';
+    case STATUS.REJECTED: return '#DC2626';
+    case STATUS.CANCELLED: return '#6B7280';
+    default: return '#2563EB';
+  }
+}
+
+function infoRow_(label, value) {
+  return {
+    type: 'box',
+    layout: 'baseline',
+    spacing: 'sm',
+    contents: [
+      { type: 'text', text: label, color: '#8C8C8C', size: 'sm', flex: 3 },
+      { type: 'text', text: String(value || '-'), wrap: true, color: '#333333', size: 'sm', flex: 7 },
+    ],
+  };
+}
+
+/**
+ * การ์ดแสดงรายละเอียดคำขอ
+ * r: object คำขอ (ใช้ได้ทั้งคำขอจริงและร่างในขั้นตอนยืนยัน)
+ * opts: { title, buttons: [{action, style, color}] }
+ */
+function requestBubble_(r, opts) {
+  opts = opts || {};
+  const status = r.status || 'ร่างคำขอ';
+  const rows = [
+    infoRow_('ผู้ขอ', r.name + (r.position ? ' (' + r.position + ')' : '')),
+    infoRow_('วันที่', thaiDate_(r.date)),
+    infoRow_('เวลา', r.timeOut + ' - ' + r.timeBack + ' น.'),
+    infoRow_('สถานที่', r.place),
+    infoRow_('ภารกิจ', r.reason),
+  ];
+  if (r.approver) rows.push(infoRow_('ผู้พิจารณา', r.approver));
+  if (r.returnedAt) rows.push(infoRow_('กลับเมื่อ', r.returnedAt));
+
+  const bubble = {
+    type: 'bubble',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: statusColor_(status),
+      paddingAll: '12px',
+      contents: [
+        { type: 'text', text: opts.title || 'คำขอออกนอกสถานที่', color: '#FFFFFF', weight: 'bold', size: 'md' },
+        { type: 'text', text: (r.id ? r.id + ' • ' : '') + status, color: '#FFFFFF', size: 'xs' },
+      ],
+    },
+    body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: rows },
+  };
+  if (opts.buttons && opts.buttons.length) {
+    bubble.footer = {
+      type: 'box',
+      layout: 'horizontal',
+      spacing: 'sm',
+      contents: opts.buttons.map(function (b) {
+        return { type: 'button', style: b.style || 'primary', color: b.color, height: 'sm', action: b.action };
+      }),
+    };
+  }
+  return bubble;
+}
+
+function flex_(altText, contents) {
+  return { type: 'flex', altText: altText.slice(0, 400), contents: contents };
+}
+
+function carousel_(bubbles) {
+  return { type: 'carousel', contents: bubbles.slice(0, 12) };
+}
+
+// ---------- วันที่/เวลา ----------
+
+const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+function today_() {
+  return Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd');
+}
+
+function nowText_() {
+  return Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm');
+}
+
+function nowTime_() {
+  return Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'HH:mm');
+}
+
+function addDays_(ymd, n) {
+  const p = ymd.split('-').map(Number);
+  const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
+  return d.getUTCFullYear() + '-' + pad2_(d.getUTCMonth() + 1) + '-' + pad2_(d.getUTCDate());
+}
+
+/** "2026-12-03" -> "3 ธ.ค. 2569" */
+function thaiDate_(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');
+  if (!m) return ymd || '-';
+  return Number(m[3]) + ' ' + TH_MONTHS[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543);
+}
+
+/** รับ "8:30", "08.30", "1330" -> "08:30" / "13:30" หรือ null ถ้าไม่ถูกต้อง */
+function parseTime_(s) {
+  const m = /^\s*(\d{1,2})\s*[:.]?\s*(\d{2})\s*(น\.?)?\s*$/.exec(s || '');
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  if (h > 23 || mi > 59) return null;
+  return pad2_(h) + ':' + pad2_(mi);
+}
