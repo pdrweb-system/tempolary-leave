@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E3A5F">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #1E3A5F;
+    --on-primary: #FFFFFF;
+    --secondary: #2563EB;
+    --on-secondary: #FFFFFF;
+    --success: #15803D;
+    --on-success: #FFFFFF;
+    --danger: #B91C1C;
+    --bg: #F1F5F9;
+    --fg: #0F172A;
+    --card: #FFFFFF;
+    --muted: #E9EEF5;
+    --muted-fg: #475569;
+    --border: #CBD5E1;
+    --ring: #2563EB;
+    --chip-on-bg: #DBEAFE;
+    --chip-on-fg: #1E40AF;
+    --st-pending-bg: #FEF3C7; --st-pending-fg: #92400E;
+    --st-approved-bg: #DCFCE7; --st-approved-fg: #166534;
+    --st-rejected-bg: #FEE2E2; --st-rejected-fg: #991B1B;
+    --st-cancelled-bg: #E5E7EB; --st-cancelled-fg: #374151;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .08);
+    --radius: 14px;
+    --radius-sm: 10px;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --nav-h: 64px;
+    --dur-fast: 150ms;
+    --dur: 220ms;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --primary: #1E3A5F;
+      --secondary: #3B82F6;
+      --on-secondary: #FFFFFF;
+      --success: #16A34A;
+      --on-success: #052E16;
+      --danger: #F87171;
+      --bg: #0B1220;
+      --fg: #E2E8F0;
+      --card: #131C2E;
+      --muted: #1E293B;
+      --muted-fg: #94A3B8;
+      --border: #334155;
+      --ring: #60A5FA;
+      --chip-on-bg: #1E3A8A;
+      --chip-on-fg: #DBEAFE;
+      --st-pending-bg: #451A03; --st-pending-fg: #FCD34D;
+      --st-approved-bg: #052E16; --st-approved-fg: #86EFAC;
+      --st-rejected-bg: #450A0A; --st-rejected-fg: #FCA5A5;
+      --st-cancelled-bg: #1F2937; --st-cancelled-fg: #D1D5DB;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+      color-scheme: dark;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: 'IBM Plex Sans Thai', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--fg);
+    background: var(--bg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg.i-lg { width: 28px; height: 28px; }
+
+  /* ---------- App bar ---------- */
+  .appbar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--primary); color: var(--on-primary);
+    padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) var(--space-3);
+  }
+  .appbar-row { display: flex; align-items: center; gap: var(--space-3); max-width: 640px; margin: 0 auto; }
+  .appbar-title { flex: 1; min-width: 0; }
+  .appbar-title small { display: block; font-size: 13px; color: #CBD5E1; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appbar-title h1 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.4; }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 0;
+    display: grid; place-items: center; background: rgba(255, 255, 255, .12); color: inherit;
+    transition: background var(--dur-fast) var(--ease);
+  }
+  .icon-btn:active { background: rgba(255, 255, 255, .24); }
+  .icon-btn.spin svg { animation: spin 800ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Layout ---------- */
+  main {
+    max-width: 640px; margin: 0 auto;
+    padding: var(--space-4) var(--space-4) calc(var(--nav-h) + var(--space-6) + env(safe-area-inset-bottom));
+  }
+  .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin: var(--space-1) 0 var(--space-3); }
+  .page-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
+  .page-head .meta { color: var(--muted-fg); font-size: 14px; }
+  .user-line { display: flex; align-items: center; gap: var(--space-2); color: var(--muted-fg); font-size: 14px; margin-bottom: var(--space-3); }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font-weight: 700; font-size: 15px;
+    background: var(--chip-on-bg); color: var(--chip-on-fg);
+  }
+
+  .card {
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: var(--space-4); margin-bottom: var(--space-3);
+    border: 1px solid transparent;
+  }
+  @media (prefers-color-scheme: dark) { .card { border-color: var(--border); } }
+  .card.leaving { opacity: 0; transform: translateX(24px); transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+
+  /* ---------- Form ---------- */
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .section-title { display: flex; align-items: center; gap: var(--space-2); font-weight: 700; font-size: 16px; margin: 0 0 var(--space-3); color: var(--fg); }
+  legend.section-title { float: left; width: 100%; padding: 0; }
+  legend.section-title + * { clear: both; }
+  .section-title svg { color: var(--secondary); }
+  .field { margin-bottom: var(--space-4); }
+  .field:last-child { margin-bottom: 0; }
+  label, .label { display: block; font-weight: 500; font-size: 15px; margin-bottom: var(--space-1); }
+  .req { color: var(--danger); }
+  .hint { color: var(--muted-fg); font-size: 13px; margin-top: var(--space-1); }
+  .input {
+    width: 100%; min-height: 48px; padding: 10px 14px;
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--card); font-size: 16px;
+    transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+    -webkit-appearance: none; appearance: none;
+  }
+  .input:focus { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent); }
+  .input[aria-invalid="true"] { border-color: var(--danger); }
+  input[type="time"].input, input[type="date"].input { font-variant-numeric: tabular-nums; }
+  .error { display: none; align-items: center; gap: var(--space-1); color: var(--danger); font-size: 14px; margin-top: var(--space-1); }
+  .error.show { display: flex; }
+  .error svg { width: 16px; height: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  .grid-2 .field { margin-bottom: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .chip {
+    min-height: 44px; padding: 8px 16px; border-radius: 999px;
+    border: 1.5px solid var(--border); background: var(--card); font-size: 15px;
+    transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  }
+  .chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--chip-on-bg); border-color: var(--secondary); color: var(--chip-on-fg); font-weight: 600; }
+  .chip:active { background: var(--muted); }
+  .chips.sm .chip { min-height: 40px; padding: 6px 14px; font-size: 14px; }
+
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); padding: var(--space-1); background: var(--muted); border-radius: var(--radius-sm); }
+  .segmented button {
+    min-height: 52px; border: 0; border-radius: 8px; background: transparent; padding: 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3;
+    color: var(--muted-fg); transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  }
+  .segmented button b { font-size: 15px; font-weight: 600; }
+  .segmented button span { font-size: 12px; }
+  .segmented button[aria-checked="true"] { background: var(--card); color: var(--fg); box-shadow: var(--shadow); }
+  .segmented button[aria-checked="true"] b { color: var(--secondary); }
+
+  .duration { display: flex; align-items: center; gap: var(--space-2); color: var(--muted-fg); font-size: 14px; margin-top: var(--space-3); }
+
+  .btn {
+    min-height: 48px; padding: 10px 20px; border-radius: var(--radius-sm); border: 1.5px solid transparent;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+    font-weight: 600; font-size: 16px;
+    transition: filter var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+  }
+  .btn:active { filter: brightness(.92); }
+  .btn[disabled] { opacity: .55; cursor: not-allowed; }
+  .btn-block { width: 100%; }
+  .btn-primary { background: var(--secondary); color: var(--on-secondary); }
+  .btn-success { background: var(--success); color: var(--on-success); }
+  .btn-outline { background: var(--card); border-color: var(--border); color: var(--fg); }
+  .btn-danger-outline { background: var(--card); border-color: var(--danger); color: var(--danger); }
+  .btn-danger { background: var(--danger); color: #FFFFFF; }
+  @media (prefers-color-scheme: dark) { .btn-danger { color: #450A0A; } }
+  .btn .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; }
+
+  .submit-bar {
+    position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 5;
+    margin: var(--space-4) calc(-1 * var(--space-4)) 0; padding: var(--space-3) var(--space-4);
+    background: linear-gradient(to top, var(--bg) 70%, transparent);
+  }
+  .form-error { margin-bottom: var(--space-3); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--st-rejected-bg); color: var(--st-rejected-fg); display: flex; gap: var(--space-2); font-size: 15px; }
+
+  /* ---------- Request card ---------- */
+  .req-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+  .req-date { font-weight: 600; font-size: 15px; color: var(--muted-fg); }
+  .pill { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .pill-pending { background: var(--st-pending-bg); color: var(--st-pending-fg); }
+  .pill-approved { background: var(--st-approved-bg); color: var(--st-approved-fg); }
+  .pill-rejected { background: var(--st-rejected-bg); color: var(--st-rejected-fg); }
+  .pill-cancelled { background: var(--st-cancelled-bg); color: var(--st-cancelled-fg); }
+  .pill-out { background: var(--chip-on-bg); color: var(--chip-on-fg); }
+  .req-place { font-size: 17px; font-weight: 700; margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+  .req-row { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--muted-fg); font-size: 15px; margin-top: var(--space-1); overflow-wrap: anywhere; }
+  .req-row svg { width: 18px; height: 18px; margin-top: 3px; }
+  .req-row b { color: var(--fg); font-weight: 500; }
+  .req-id { font-size: 12px; color: var(--muted-fg); margin-top: var(--space-2); font-variant-numeric: tabular-nums; }
+  .req-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--muted); }
+  .req-actions .btn { flex: 1; }
+  .who { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+  .who b { display: block; font-size: 16px; line-height: 1.3; }
+  .who small { color: var(--muted-fg); font-size: 13px; }
+
+  /* ---------- Stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin-bottom: var(--space-4); }
+  .stat { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--space-3); text-align: center; }
+  .stat b { display: block; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--muted-fg); }
+  .stat.alert b { color: var(--secondary); }
+
+  /* ---------- Empty / states ---------- */
+  .empty { text-align: center; padding: var(--space-6) var(--space-4); color: var(--muted-fg); }
+  .empty .ring { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto var(--space-3); background: var(--muted); color: var(--muted-fg); }
+  .empty h3 { margin: 0 0 var(--space-1); color: var(--fg); font-size: 18px; }
+  .empty p { margin: 0 0 var(--space-4); }
+  .success-ring { background: var(--st-approved-bg) !important; color: var(--st-approved-fg) !important; }
+  .skeleton { height: 128px; border-radius: var(--radius); margin-bottom: var(--space-3); background: linear-gradient(90deg, var(--muted) 25%, var(--card) 50%, var(--muted) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* ---------- Bottom nav ---------- */
+  .bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: var(--card); border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .bottom-nav ul { list-style: none; margin: 0 auto; padding: 0; display: flex; max-width: 640px; }
+  .bottom-nav li { flex: 1; }
+  .bottom-nav button {
+    width: 100%; height: var(--nav-h); border: 0; background: transparent; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: var(--muted-fg); font-size: 12px; font-weight: 500;
+    transition: color var(--dur-fast) var(--ease);
+  }
+  .bottom-nav button svg { width: 24px; height: 24px; }
+  .bottom-nav button[aria-current="page"] { color: var(--secondary); font-weight: 700; }
+  .bottom-nav button[aria-current="page"]::before { content: ''; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--secondary); }
+  .badge { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--danger); color: #FFF; font-size: 12px; font-weight: 700; line-height: 20px; }
+  @media (prefers-color-scheme: dark) { .badge { color: #450A0A; } }
+
+  /* ---------- Toast & dialog ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--space-4) + env(safe-area-inset-bottom)); z-index: 30;
+    transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+    width: max-content; max-width: calc(100% - 32px);
+    background: #0F172A; color: #F8FAFC; padding: 12px 18px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+    display: flex; align-items: center; gap: var(--space-2); font-size: 15px;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { background: #7F1D1D; }
+  dialog {
+    border: 0; border-radius: 18px; padding: var(--space-5); width: min(92vw, 400px);
+    background: var(--card); color: var(--fg); box-shadow: 0 20px 50px rgba(0, 0, 0, .3);
+  }
+  dialog::backdrop { background: rgba(15, 23, 42, .55); }
+  dialog h3 { margin: 0 0 var(--space-2); font-size: 18px; }
+  dialog p { margin: 0 0 var(--space-5); color: var(--muted-fg); }
+  .dialog-actions { display: flex; gap: var(--space-2); }
+  .dialog-actions .btn { flex: 1; }
+
+  @media (min-width: 768px) {
+    main { padding-top: var(--space-5); }
+    .page-head h2 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-row">
+      <div class="appbar-title">
+        <small id="school"></small>
+        <h1>ขอออกนอกสถานที่</h1>
+      </div>
+      <button class="icon-btn" id="refresh" type="button" aria-label="โหลดข้อมูลใหม่" hidden></button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1" aria-live="polite"></main>
+
+  <nav class="bottom-nav" id="nav" aria-label="เมนูหลัก" hidden><ul id="nav-list"></ul></nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-msg"></p>
+    <div class="dialog-actions">
+      <button class="btn btn-outline" type="button" data-r="0">ย้อนกลับ</button>
+      <button class="btn btn-danger" type="button" data-r="1" id="confirm-ok"></button>
+    </div>
+  </dialog>
+
+<script>
+  var BOOT = <?!= boot ?>;
+
+  // ---------------- Icons (Lucide, stroke 2) ----------------
+  var ICONS = {
+    plus: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>',
+    list: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    approve: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+    pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+    task: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'
+  };
+  function icon(name, cls) {
+    return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+  }
+
+  // ---------------- Helpers ----------------
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  var DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+  function parseYmd(ymd) { var p = ymd.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function thaiShort(ymd) { var d = parseYmd(ymd); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function thaiFull(ymd) { var d = parseYmd(ymd); return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + (d.getFullYear() + 543); }
+  function toMin(t) { var p = t.split(':').map(Number); return p[0] * 60 + p[1]; }
+  function fromMin(m) { m = Math.max(0, Math.min(m, 23 * 60 + 59)); return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  function roundUp15(t) { return fromMin(Math.ceil(toMin(t) / 15) * 15); }
+  function durationText(a, b) {
+    var d = toMin(b) - toMin(a); if (d <= 0) return '';
+    var h = Math.floor(d / 60), m = d % 60;
+    return 'รวม ' + (h ? h + ' ชม. ' : '') + (m ? m + ' นาที' : '');
+  }
+  function initial(name) { return esc((name || '?').replace(/^(นาย|นางสาว|นาง|ผอ\.|ดร\.)\s*/, '').charAt(0)); }
+  var STATUS_CLASS = { 'รออนุมัติ': 'pending', 'อนุมัติ': 'approved', 'ไม่อนุมัติ': 'rejected', 'ยกเลิก': 'cancelled' };
+
+  // ---------------- Server calls ----------------
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.ok) resolve(res.data); else reject(new Error((res && res.error) || 'เกิดข้อผิดพลาด'));
+        })
+        .withFailureHandler(function () { reject(new Error('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); })
+        [fn].apply(null, [BOOT.token].concat(args));
+    });
+  }
+
+  // ---------------- Toast / Confirm ----------------
+  var toastTimer;
+  function toast(msg, isError) {
+    var t = $('#toast');
+    t.className = 'toast' + (isError ? ' error' : '');
+    t.innerHTML = icon(isError ? 'alert' : 'check') + '<span>' + esc(msg) + '</span>';
+    requestAnimationFrame(function () { t.classList.add('show'); });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, isError ? 5000 : 3000);
+  }
+  function confirmDialog(title, msg, okText) {
+    var d = $('#confirm');
+    if (!d.showModal) return Promise.resolve(window.confirm(title + '\n' + msg));
+    $('#confirm-title').textContent = title;
+    $('#confirm-msg').textContent = msg;
+    $('#confirm-ok').textContent = okText;
+    d.showModal();
+    $('[data-r="0"]', d).focus();
+    return new Promise(function (resolve) {
+      function done(v) { d.close(); $$('button', d).forEach(function (b) { b.onclick = null; }); resolve(v); }
+      $$('button', d).forEach(function (b) { b.onclick = function () { done(b.dataset.r === '1'); }; });
+      d.oncancel = function (e) { e.preventDefault(); done(false); };
+    });
+  }
+
+  // ---------------- State ----------------
+  var S = { view: BOOT.view, data: null, form: null, lastSubmitted: null };
+
+  function setData(data) {
+    S.data = data;
+    if (!S.data.user.approver && (S.view === 'approve' || S.view === 'today')) S.view = 'new';
+    renderNav();
+    render();
+  }
+
+  function load(silent) {
+    var btn = $('#refresh');
+    btn.classList.add('spin'); btn.disabled = true;
+    if (!silent && !S.data) renderSkeleton();
+    return call('apiState').then(setData).catch(function (e) {
+      if (!S.data) renderFatal(e.message); else toast(e.message, true);
+    }).then(function () { btn.classList.remove('spin'); btn.disabled = false; });
+  }
+
+  function go(view) {
+    if (S.view === view && view !== 'new') return;
+    S.view = view;
+    if (view === 'new') S.lastSubmitted = null;
+    renderNav();
+    render();
+    window.scrollTo(0, 0);
+    $('#main').focus({ preventScroll: true });
+  }
+
+  // ---------------- Nav ----------------
+  function renderNav() {
+    var u = S.data.user;
+    var items = [['new', 'plus', 'ยื่นคำขอ'], ['mine', 'list', 'คำขอของฉัน']];
+    if (u.approver) items.push(['approve', 'approve', 'พิจารณา'], ['today', 'users', 'วันนี้']);
+    $('#nav-list').innerHTML = items.map(function (it) {
+      var badge = it[0] === 'approve' && S.data.pending.length
+        ? '<span class="badge" aria-hidden="true">' + S.data.pending.length + '</span>' : '';
+      var sr = it[0] === 'approve' && S.data.pending.length ? '<span class="sr-only"> (' + S.data.pending.length + ' รายการ)</span>' : '';
+      return '<li><button type="button" data-go="' + it[0] + '"' + (S.view === it[0] ? ' aria-current="page"' : '') + '>' +
+        icon(it[1]) + '<span>' + it[2] + sr + '</span>' + badge + '</button></li>';
+    }).join('');
+    $('#nav').hidden = false;
+    $('#refresh').hidden = false;
+  }
+
+  // ---------------- Views ----------------
+  function render() {
+    var main = $('#main');
+    if (S.view === 'new') main.innerHTML = S.lastSubmitted ? viewSuccess() : viewForm();
+    else if (S.view === 'mine') main.innerHTML = viewMine();
+    else if (S.view === 'approve') main.innerHTML = viewApprove();
+    else if (S.view === 'today') main.innerHTML = viewToday();
+    if (S.view === 'new' && !S.lastSubmitted) bindForm();
+  }
+
+  function renderSkeleton() {
+    $('#main').innerHTML = '<p class="sr-only">กำลังโหลด…</p>' +
+      '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  }
+
+  function renderFatal(msg) {
+    $('#nav').hidden = true;
+    $('#main').innerHTML = emptyState('link', 'ไม่สามารถเปิดหน้านี้ได้', msg, '');
+  }
+
+  function emptyState(ic, title, text, actionHtml, ringCls) {
+    return '<div class="empty"><div class="ring ' + (ringCls || '') + '">' + icon(ic, 'i-lg') + '</div>' +
+      '<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>' + (actionHtml || '') + '</div>';
+  }
+
+  // ----- ฟอร์มยื่นคำขอ -----
+  function defaultForm() {
+    var d = S.data;
+    var out = roundUp15(d.now);
+    if (toMin(out) < toMin('08:00') || toMin(out) > toMin('16:00')) out = '08:30';
+    return { place: '', reason: '', reasonOther: '', dateMode: 'today', date: d.today, timeOut: out, timeBack: fromMin(toMin(out) + 120) };
+  }
+
+  function viewForm() {
+    var d = S.data, f = S.form || (S.form = defaultForm());
+    var reasons = d.reasons.concat(['อื่น ๆ']);
+    var isOther = f.reason === 'อื่น ๆ';
+    return '' +
+      '<div class="user-line"><span class="avatar" aria-hidden="true">' + initial(d.user.name) + '</span>' +
+        '<span><b style="color:var(--fg)">' + esc(d.user.name) + '</b> · ' + esc(d.user.position) + '</span></div>' +
+      '<form id="req-form" novalidate>' +
+        '<div id="form-error" role="alert"></div>' +
+        '<fieldset class="card"><legend class="section-title">' + icon('pin') + 'ไปที่ไหน</legend>' +
+          '<div class="field"><label for="place">สถานที่ <span class="req" aria-hidden="true">*</span></label>' +
+          '<input class="input" id="place" name="place" type="text" maxlength="200" autocomplete="off" enterkeyhint="next" ' +
+            'placeholder="เช่น สพป. เขต 1, ธนาคารกรุงไทย" value="' + esc(f.place) + '" aria-describedby="place-err" required>' +
+          errEl('place-err') + '</div>' +
+        '</fieldset>' +
+        '<fieldset class="card"><legend class="section-title">' + icon('task') + 'ภารกิจ</legend>' +
+          '<div class="chips" role="radiogroup" aria-label="ภารกิจ" aria-describedby="reason-err">' +
+            reasons.map(function (r) {
+              return '<button type="button" class="chip" role="radio" data-reason="' + esc(r) + '" aria-checked="' + (f.reason === r) + '">' + esc(r) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="field" id="other-wrap" style="margin-top:12px"' + (isOther ? '' : ' hidden') + '>' +
+            '<label for="reasonOther">ระบุภารกิจ <span class="req" aria-hidden="true">*</span></label>' +
+            '<input class="input" id="reasonOther" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" value="' + esc(f.reasonOther) + '">' +
+          '</div>' +
+          errEl('reason-err') +
+        '</fieldset>' +
+        '<fieldset class="card"><legend class="section-title">' + icon('calendar') + 'วันและเวลา</legend>' +
+          '<div class="field"><span class="label" id="date-label">วันที่ออก</span>' +
+            '<div class="segmented" role="radiogroup" aria-labelledby="date-label">' +
+              segBtn('today', 'วันนี้', thaiShort(d.today), f.dateMode) +
+              segBtn('tomorrow', 'พรุ่งนี้', thaiShort(d.tomorrow), f.dateMode) +
+              segBtn('pick', 'เลือกวัน', f.dateMode === 'pick' ? thaiShort(f.date) : 'ปฏิทิน', f.dateMode) +
+            '</div>' +
+            '<div id="pick-wrap" style="margin-top:12px"' + (f.dateMode === 'pick' ? '' : ' hidden') + '>' +
+              '<label for="date" class="sr-only">เลือกวันที่</label>' +
+              '<input class="input" id="date" type="date" min="' + d.today + '" value="' + esc(f.date) + '" aria-describedby="date-err">' +
+            '</div>' +
+            errEl('date-err') +
+          '</div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label for="timeOut">เวลาออก</label>' +
+              '<input class="input" id="timeOut" type="time" step="300" value="' + esc(f.timeOut) + '" aria-describedby="timeOut-err">' + errEl('timeOut-err') + '</div>' +
+            '<div class="field"><label for="timeBack">กำหนดกลับ</label>' +
+              '<input class="input" id="timeBack" type="time" step="300" value="' + esc(f.timeBack) + '" aria-describedby="timeBack-err">' + errEl('timeBack-err') + '</div>' +
+          '</div>' +
+          '<div class="chips sm" style="margin-top:12px" aria-label="ตั้งเวลากลับอย่างรวดเร็ว" role="group">' +
+            [['+1 ชม.', 60], ['+2 ชม.', 120], ['+3 ชม.', 180], ['ถึง 16:30', 'x']].map(function (q) {
+              return '<button type="button" class="chip" data-back="' + q[1] + '">' + q[0] + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="duration" id="duration">' + icon('clock') + '<span>' + esc(durationText(f.timeOut, f.timeBack)) + '</span></div>' +
+        '</fieldset>' +
+        '<div class="submit-bar"><button class="btn btn-primary btn-block" type="submit" id="submit">' + icon('send') + 'ส่งคำขอ</button></div>' +
+      '</form>';
+  }
+
+  function segBtn(mode, title, sub, current) {
+    return '<button type="button" role="radio" data-date="' + mode + '" aria-checked="' + (current === mode) + '"><b>' + title + '</b><span>' + esc(sub) + '</span></button>';
+  }
+  function errEl(id) { return '<p class="error" id="' + id + '">' + icon('alert') + '<span></span></p>'; }
+
+  function setErr(fieldId, errId, msg) {
+    var el = $('#' + errId);
+    el.classList.toggle('show', !!msg);
+    $('span', el).textContent = msg || '';
+    var input = fieldId && $('#' + fieldId);
+    if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+
+  function bindForm() {
+    var form = $('#req-form'), f = S.form, d = S.data;
+
+    $('#place').addEventListener('input', function (e) { f.place = e.target.value; if (f.place.trim()) setErr('place', 'place-err', ''); });
+    $('#place').addEventListener('blur', function () { if (!f.place.trim()) setErr('place', 'place-err', 'กรุณาระบุสถานที่'); });
+    $('#reasonOther').addEventListener('input', function (e) { f.reasonOther = e.target.value; if (f.reasonOther.trim()) setErr('reasonOther', 'reason-err', ''); });
+
+    $$('[data-reason]', form).forEach(function (b) {
+      b.addEventListener('click', function () {
+        f.reason = b.dataset.reason;
+        $$('[data-reason]', form).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+        var other = f.reason === 'อื่น ๆ';
+        $('#other-wrap').hidden = !other;
+        if (other) $('#reasonOther').focus();
+        setErr(null, 'reason-err', '');
+      });
+    });
+
+    $$('[data-date]', form).forEach(function (b) {
+      b.addEventListener('click', function () {
+        f.dateMode = b.dataset.date;
+        if (f.dateMode === 'today') f.date = d.today;
+        if (f.dateMode === 'tomorrow') f.date = d.tomorrow;
+        $$('[data-date]', form).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+        $('#pick-wrap').hidden = f.dateMode !== 'pick';
+        if (f.dateMode === 'pick') {
+          var inp = $('#date');
+          inp.focus();
+          if (inp.showPicker) { try { inp.showPicker(); } catch (e) { /* บางเบราว์เซอร์ไม่รองรับ */ } }
+        }
+        setErr('date', 'date-err', '');
+      });
+    });
+    $('#date').addEventListener('change', function (e) {
+      f.date = e.target.value;
+      $('[data-date="pick"] span', form).textContent = f.date ? thaiShort(f.date) : 'ปฏิทิน';
+      setErr('date', 'date-err', '');
+    });
+
+    function syncTimes() {
+      $('#duration span').textContent = durationText(f.timeOut, f.timeBack);
+      setErr('timeBack', 'timeBack-err', f.timeOut && f.timeBack && toMin(f.timeBack) <= toMin(f.timeOut) ? 'ต้องหลังเวลาออก' : '');
+    }
+    $('#timeOut').addEventListener('change', function (e) {
+      var gap = toMin(f.timeBack) - toMin(f.timeOut);
+      f.timeOut = e.target.value;
+      if (f.timeOut && gap > 0) { f.timeBack = fromMin(toMin(f.timeOut) + gap); $('#timeBack').value = f.timeBack; }
+      setErr('timeOut', 'timeOut-err', '');
+      syncTimes();
+    });
+    $('#timeBack').addEventListener('change', function (e) { f.timeBack = e.target.value; syncTimes(); });
+    $$('[data-back]', form).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!f.timeOut) return;
+        f.timeBack = b.dataset.back === 'x' ? '16:30' : fromMin(toMin(f.timeOut) + Number(b.dataset.back));
+        $('#timeBack').value = f.timeBack;
+        syncTimes();
+      });
+    });
+
+    form.addEventListener('submit', function (e) { e.preventDefault(); submitForm(); });
+  }
+
+  function validateForm() {
+    var f = S.form, first = null;
+    function check(fieldId, errId, msg) { setErr(fieldId, errId, msg); if (msg && !first) first = fieldId ? $('#' + fieldId) : $('[data-reason]'); }
+    check('place', 'place-err', f.place.trim() ? '' : 'กรุณาระบุสถานที่');
+    var reason = f.reason === 'อื่น ๆ' ? f.reasonOther.trim() : f.reason;
+    check(f.reason === 'อื่น ๆ' ? 'reasonOther' : null, 'reason-err', reason ? '' : (f.reason === 'อื่น ๆ' ? 'กรุณาระบุภารกิจ' : 'กรุณาเลือกภารกิจ'));
+    check('date', 'date-err', f.date && f.date >= S.data.today ? '' : 'กรุณาเลือกวันที่ (ไม่ย้อนหลัง)');
+    check('timeOut', 'timeOut-err', f.timeOut ? '' : 'กรุณาระบุ');
+    check('timeBack', 'timeBack-err', !f.timeBack ? 'กรุณาระบุ' : (toMin(f.timeBack) <= toMin(f.timeOut) ? 'ต้องหลังเวลาออก' : ''));
+    if (first) { first.focus(); return null; }
+    return { place: f.place.trim(), reason: reason, date: f.date, timeOut: f.timeOut, timeBack: f.timeBack };
+  }
+
+  function submitForm() {
+    var payload = validateForm();
+    $('#form-error').innerHTML = '';
+    if (!payload) return;
+    var btn = $('#submit');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>กำลังส่ง…';
+    call('apiSubmit', payload).then(function (res) {
+      S.form = null;
+      S.lastSubmitted = res.request;
+      setData(res.state);
+      window.scrollTo(0, 0);
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.innerHTML = icon('send') + 'ส่งคำขอ';
+      $('#form-error').innerHTML = '<div class="form-error">' + icon('alert') + '<span>' + esc(e.message) + '</span></div>';
+      $('#form-error').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
+  function viewSuccess() {
+    var r = S.lastSubmitted;
+    return emptyState('check', 'ส่งคำขอเรียบร้อย', 'รหัสคำขอ ' + r.id + ' · รอผู้บริหารพิจารณา', '', 'success-ring') +
+      requestCard(r, { hideActions: true }) +
+      '<p class="hint" style="text-align:center;margin:0 0 16px">ติดตามผลได้ที่ “คำขอของฉัน” หรือพิมพ์ “สถานะ” ใน LINE</p>' +
+      '<div style="display:grid;gap:8px">' +
+        '<button class="btn btn-primary btn-block" type="button" data-go="mine">' + icon('list') + 'ดูคำขอของฉัน</button>' +
+        '<button class="btn btn-outline btn-block" type="button" data-go="new">' + icon('plus') + 'ยื่นคำขอใหม่</button>' +
+      '</div>';
+  }
+
+  // ----- การ์ดคำขอ -----
+  function requestCard(r, opts) {
+    opts = opts || {};
+    var cls = STATUS_CLASS[r.status] || 'pending';
+    var label = r.status;
+    if (r.status === 'อนุมัติ' && r.returnedAt) label = 'กลับแล้ว ' + r.returnedAt;
+    else if (r.status === 'อนุมัติ' && r.canReturn) { label = 'อนุมัติ · อยู่นอกโรงเรียน'; }
+    var actions = '';
+    if (opts.approve) {
+      actions = '<div class="req-actions">' +
+        '<button class="btn btn-danger-outline" type="button" data-act="reject" data-id="' + esc(r.id) + '">' + icon('x') + 'ไม่อนุมัติ</button>' +
+        '<button class="btn btn-success" type="button" data-act="approve" data-id="' + esc(r.id) + '">' + icon('check') + 'อนุมัติ</button></div>';
+    } else if (!opts.hideActions && (r.canCancel || r.canReturn)) {
+      actions = '<div class="req-actions">' +
+        (r.canCancel ? '<button class="btn btn-outline" type="button" data-act="cancel" data-id="' + esc(r.id) + '">' + icon('x') + 'ยกเลิกคำขอ</button>' : '') +
+        (r.canReturn ? '<button class="btn btn-primary" type="button" data-act="return" data-id="' + esc(r.id) + '">' + icon('home') + 'แจ้งกลับถึงโรงเรียน</button>' : '') +
+        '</div>';
+    }
+    var who = opts.approve || opts.showName
+      ? '<div class="who"><span class="avatar" aria-hidden="true">' + initial(r.name) + '</span><div><b>' + esc(r.name) + '</b><small>' + esc(r.position) + '</small></div></div>'
+      : '';
+    return '<article class="card" data-card="' + esc(r.id) + '">' + who +
+      '<div class="req-top"><span class="req-date">' + esc(thaiFull(r.date)) + '</span><span class="pill pill-' + cls + '">' + esc(label) + '</span></div>' +
+      '<h3 class="req-place">' + esc(r.place) + '</h3>' +
+      '<div class="req-row">' + icon('clock') + '<span><b>' + esc(r.timeOut) + '–' + esc(r.timeBack) + ' น.</b></span></div>' +
+      '<div class="req-row">' + icon('task') + '<span>' + esc(r.reason) + '</span></div>' +
+      (r.approver ? '<div class="req-row">' + icon('user') + '<span>ผู้พิจารณา: ' + esc(r.approver) + '</span></div>' : '') +
+      '<div class="req-id">' + esc(r.id) + '</div>' + actions + '</article>';
+  }
+
+  function viewMine() {
+    var list = S.data.mine;
+    var head = '<div class="page-head"><h2>คำขอของฉัน</h2><span class="meta">' + list.length + ' รายการล่าสุด</span></div>';
+    if (!list.length) return head + emptyState('inbox', 'ยังไม่มีคำขอ', 'เมื่อยื่นคำขอแล้ว รายการจะแสดงที่นี่',
+      '<button class="btn btn-primary" type="button" data-go="new">' + icon('plus') + 'ยื่นคำขอ</button>');
+    return head + list.map(function (r) { return requestCard(r); }).join('');
+  }
+
+  function viewApprove() {
+    var list = S.data.pending;
+    var head = '<div class="page-head"><h2>รอพิจารณา</h2><span class="meta">' + list.length + ' รายการ</span></div>';
+    if (!list.length) return head + emptyState('approve', 'พิจารณาครบแล้ว', 'ไม่มีคำขอที่รออนุมัติในขณะนี้', '', 'success-ring');
+    return head + list.map(function (r) { return requestCard(r, { approve: true }); }).join('');
+  }
+
+  function viewToday() {
+    var list = S.data.todayList;
+    var out = list.filter(function (r) { return r.status === 'อนุมัติ' && !r.returnedAt; }).length;
+    var back = list.filter(function (r) { return r.returnedAt; }).length;
+    var head = '<div class="page-head"><h2>วันนี้</h2><span class="meta">' + esc(thaiFull(S.data.today)) + '</span></div>' +
+      '<div class="stats">' +
+        '<div class="stat"><b>' + list.length + '</b><span>คำขอทั้งหมด</span></div>' +
+        '<div class="stat alert"><b>' + out + '</b><span>อยู่นอกโรงเรียน</span></div>' +
+        '<div class="stat"><b>' + back + '</b><span>กลับแล้ว</span></div>' +
+      '</div>';
+    if (!list.length) return head + emptyState('users', 'วันนี้ไม่มีผู้ขอออกนอกสถานที่', 'บุคลากรทุกคนอยู่ที่โรงเรียน');
+    return head + list.map(function (r) { return requestCard(r, { showName: true, hideActions: true }); }).join('');
+  }
+
+  // ---------------- Actions ----------------
+  function setBusy(btn, text) {
+    var card = btn.closest('.card');
+    $$('button', card).forEach(function (b) { b.disabled = true; });
+    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>' + text;
+    return card;
+  }
+
+  function afterAction(card, promise, okMsg) {
+    return promise.then(function (res) {
+      card.classList.add('leaving');
+      setTimeout(function () { setData(res.state); toast(okMsg); }, 200);
+    }).catch(function (e) {
+      toast(e.message, true);
+      load(true);
+    });
+  }
+
+  function onAction(btn) {
+    var id = btn.dataset.id, act = btn.dataset.act;
+    if (act === 'approve') {
+      afterAction(setBusy(btn, 'กำลังบันทึก…'), call('apiDecide', id, true), 'อนุมัติ ' + id + ' แล้ว');
+    } else if (act === 'reject') {
+      confirmDialog('ไม่อนุมัติคำขอนี้?', 'คำขอ ' + id + ' จะถูกบันทึกว่า “ไม่อนุมัติ”', 'ไม่อนุมัติ').then(function (ok) {
+        if (ok) afterAction(setBusy(btn, 'กำลังบันทึก…'), call('apiDecide', id, false), 'บันทึกไม่อนุมัติ ' + id + ' แล้ว');
+      });
+    } else if (act === 'cancel') {
+      confirmDialog('ยกเลิกคำขอนี้?', 'คำขอ ' + id + ' จะถูกยกเลิกและไม่สามารถกู้คืนได้', 'ยกเลิกคำขอ').then(function (ok) {
+        if (ok) afterAction(setBusy(btn, 'กำลังยกเลิก…'), call('apiCancel', id), 'ยกเลิกคำขอแล้ว');
+      });
+    } else if (act === 'return') {
+      afterAction(setBusy(btn, 'กำลังบันทึก…'), call('apiReturn', id), 'บันทึกเวลากลับถึงโรงเรียนแล้ว');
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]');
+    if (g) { go(g.dataset.go); return; }
+    var a = e.target.closest('[data-act]');
+    if (a && !a.disabled) onAction(a);
+  });
+
+  // ---------------- Start ----------------
+  $('#school').textContent = BOOT.school;
+  $('#refresh').innerHTML = icon('refresh');
+  $('#refresh').addEventListener('click', function () { load(true).then(function () { if (S.data) toast('อัปเดตข้อมูลแล้ว'); }); });
+  if (!BOOT.token) {
+    renderFatal('ลิงก์หมดอายุหรือไม่ถูกต้อง กรุณาเปิดจากปุ่มในแชต LINE (พิมพ์ “เมนู” เพื่อรับลิงก์ใหม่)');
+  } else {
+    load();
+  }
+</script>
+</body>
+</html>

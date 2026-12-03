@@ -21,11 +21,11 @@ function clearSession_(userId) {
 function startWizard_(token, userId) {
   const sess = { step: 'place' };
   saveSession_(userId, sess);
-  askStep_(token, userId, sess, '📝 เริ่มกรอกคำขอออกนอกสถานที่ (พิมพ์ "ยกเลิก" เพื่อออกได้ทุกเมื่อ)');
+  askStep_(token, userId, sess, 'เริ่มกรอกคำขอออกนอกสถานที่ (พิมพ์ "ยกเลิก" เพื่อออกได้ทุกเมื่อ)');
 }
 
 function cancelAction_() {
-  return pbAction_('❌ ยกเลิก', 'a=cancelWiz', 'ยกเลิก');
+  return pbAction_('ยกเลิก', 'a=cancelWiz', 'ยกเลิก');
 }
 
 /** ถามคำถามของขั้นตอนปัจจุบัน (prefix = ข้อความนำ เช่น แจ้งข้อผิดพลาด) */
@@ -36,30 +36,30 @@ function askStep_(token, userId, sess, prefix) {
 
   switch (sess.step) {
     case 'place':
-      msgs.push(withQuickReply_('1/5 📍 ไปที่ไหน? (พิมพ์ชื่อสถานที่)\nเช่น สพป.เขต 1, ธนาคารกรุงไทย สาขา...', [cancelAction_()]));
+      msgs.push(withQuickReply_('ขั้นที่ 1/5 · ไปที่ไหน? (พิมพ์ชื่อสถานที่)\nเช่น สพป.เขต 1, ธนาคารกรุงไทย สาขา...', [cancelAction_()]));
       break;
     case 'reason':
-      msgs.push(withQuickReply_('2/5 📌 ภารกิจ/เหตุผล? (เลือกหรือพิมพ์เอง)',
+      msgs.push(withQuickReply_('ขั้นที่ 2/5 · ภารกิจ/เหตุผล? (เลือกหรือพิมพ์เอง)',
         CONFIG.REASONS.map(function (r) { return msgAction_(r, r); }).concat([cancelAction_()])));
       break;
     case 'date':
-      msgs.push(withQuickReply_('3/5 📅 ออกวันไหน?', [
+      msgs.push(withQuickReply_('ขั้นที่ 3/5 · ออกวันไหน?', [
         pbAction_('วันนี้', buildData_({ a: 'wiz', f: 'date', v: today }), 'วันนี้'),
         pbAction_('พรุ่งนี้', buildData_({ a: 'wiz', f: 'date', v: addDays_(today, 1) }), 'พรุ่งนี้'),
-        dtAction_('📅 เลือกวันที่', buildData_({ a: 'wiz', f: 'date' }), 'date', { initial: today, min: today }),
+        dtAction_('เลือกวันที่', buildData_({ a: 'wiz', f: 'date' }), 'date', { initial: today, min: today }),
         cancelAction_(),
       ]));
       break;
     case 'timeOut':
-      msgs.push(withQuickReply_('4/5 🕘 ออกจากโรงเรียนเวลาเท่าไร?\nกดเลือก หรือพิมพ์ เช่น 13:00', [
-        dtAction_('🕘 เลือกเวลาออก', buildData_({ a: 'wiz', f: 'timeOut' }), 'time', { initial: roundTime_(nowTime_()) }),
+      msgs.push(withQuickReply_('ขั้นที่ 4/5 · ออกจากโรงเรียนเวลาเท่าไร?\nกดเลือก หรือพิมพ์ เช่น 13:00', [
+        dtAction_('เลือกเวลาออก', buildData_({ a: 'wiz', f: 'timeOut' }), 'time', { initial: roundTime_(nowTime_()) }),
         cancelAction_(),
       ]));
       break;
     case 'timeBack':
-      msgs.push(withQuickReply_('5/5 🕓 กำหนดกลับถึงโรงเรียนเวลาเท่าไร?\nกดเลือก หรือพิมพ์ เช่น 15:30', [
-        dtAction_('🕓 เลือกเวลากลับ', buildData_({ a: 'wiz', f: 'timeBack' }), 'time', { initial: sess.timeOut, min: sess.timeOut }),
-        msgAction_('16:30 (หมดเวลาราชการ)', '16:30'),
+      msgs.push(withQuickReply_('ขั้นที่ 5/5 · กำหนดกลับถึงโรงเรียนเวลาเท่าไร?\nกดเลือก หรือพิมพ์ เช่น 15:30', [
+        dtAction_('เลือกเวลากลับ', buildData_({ a: 'wiz', f: 'timeBack' }), 'time', { initial: sess.timeOut, min: sess.timeOut }),
+        msgAction_('16:30 น.', '16:30'),
         cancelAction_(),
       ]));
       break;
@@ -112,7 +112,7 @@ function wizardPostback_(token, user, data, params) {
 
 function setField_(token, user, sess, field, value) {
   const err = validateField_(sess, field, value);
-  if (err) return askStep_(token, user.userId, sess, '⚠️ ' + err);
+  if (err) return askStep_(token, user.userId, sess, 'กรุณาแก้ไข: ' + err);
   sess[field] = value;
   sess.step = STEPS[STEPS.indexOf(field) + 1];
   saveSession_(user.userId, sess);
@@ -143,12 +143,12 @@ function validateField_(sess, field, value) {
 function confirmWizard_(token, user) {
   const sess = getSession_(user.userId);
   if (!sess || sess.step !== 'confirm') return reply_(token, 'ไม่พบคำขอที่รอยืนยัน กรุณาพิมพ์ "ขอออก" เพื่อเริ่มใหม่');
-  const req = createRequest_(user, sess);
+  const req = svcCreateRequest_(user, sess);
   clearSession_(user.userId);
   reply_(token, [
-    flex_('ส่งคำขอ ' + req.id + ' แล้ว', requestBubble_(req, { title: '📨 ส่งคำขอเรียบร้อย' })),
+    flex_('ส่งคำขอ ' + req.id + ' แล้ว', requestBubble_(req, { title: 'ส่งคำขอเรียบร้อย' })),
     withQuickReply_('ระบบบันทึกคำขอแล้ว รอผู้บริหารพิจารณา\nพิมพ์ "สถานะ" เพื่อตรวจสอบผลการอนุมัติ',
-      [msgAction_('📄 สถานะ', 'สถานะ')]),
+      [msgAction_('สถานะ', 'สถานะ')]),
   ]);
 }
 

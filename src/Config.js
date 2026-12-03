@@ -5,12 +5,15 @@
  *   LINE_CHANNEL_ACCESS_TOKEN  (จำเป็น)  Channel access token (long-lived) ของ LINE OA
  *   SPREADSHEET_ID             (ไม่บังคับ) ถ้าสคริปต์ไม่ได้ผูกกับชีต ให้ใส่ ID ของ Google Sheet
  *   LINE_BOT_USER_ID           (ไม่บังคับ) Bot user ID (Uxxxx) ใช้ตรวจว่า webhook มาจากบอตของเราจริง
+ *   WEBAPP_URL                 (ไม่บังคับ) URL /exec ของเว็บแอป ถ้าไม่ใส่ระบบหาเอง
+ *   LINK_SECRET                (สร้างอัตโนมัติ) กุญแจสำหรับเซ็นลิงก์เข้าเว็บแอป ห้ามเผยแพร่
  */
 const CONFIG = {
   SCHOOL_NAME: 'โรงเรียนของเรา',
   TIMEZONE: 'Asia/Bangkok',
   SESSION_TTL_SEC: 1800, // เวลาที่ค้างขั้นตอนกรอกคำขอได้ (วินาที)
   MAX_LIST: 10, // จำนวนการ์ดสูงสุดต่อครั้ง (LINE จำกัด carousel ที่ 12)
+  LINK_TTL_DAYS: 7, // อายุลิงก์เปิดเว็บแอปที่ส่งใน LINE (วัน)
   SHEETS: {
     USERS: 'Users',
     REQUESTS: 'Requests',

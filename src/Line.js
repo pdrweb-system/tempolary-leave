@@ -70,24 +70,51 @@ function parseData_(s) {
 
 // ---------- Flex ----------
 
-function statusColor_(status) {
+const UI = {
+  NAVY: '#1E3A5F',
+  BLUE: '#2563EB',
+  GREEN: '#15803D',
+  RED: '#DC2626',
+  TEXT: '#0F172A',
+  MUTED: '#64748B',
+  LINE: '#E2E8F0',
+};
+
+/** สีพื้น/ตัวอักษรของป้ายสถานะ (คอนทราสต์ผ่าน 4.5:1) */
+function statusStyle_(status) {
   switch (status) {
-    case STATUS.PENDING: return '#F59E0B';
-    case STATUS.APPROVED: return '#16A34A';
-    case STATUS.REJECTED: return '#DC2626';
-    case STATUS.CANCELLED: return '#6B7280';
-    default: return '#2563EB';
+    case STATUS.PENDING: return { bg: '#FEF3C7', fg: '#92400E' };
+    case STATUS.APPROVED: return { bg: '#DCFCE7', fg: '#166534' };
+    case STATUS.REJECTED: return { bg: '#FEE2E2', fg: '#991B1B' };
+    case STATUS.CANCELLED: return { bg: '#E5E7EB', fg: '#374151' };
+    default: return { bg: '#DBEAFE', fg: '#1E40AF' };
   }
+}
+
+function statusPill_(status) {
+  const st = statusStyle_(status);
+  return {
+    type: 'box',
+    layout: 'vertical',
+    flex: 0,
+    backgroundColor: st.bg,
+    cornerRadius: 'xxl',
+    paddingStart: '10px',
+    paddingEnd: '10px',
+    paddingTop: '3px',
+    paddingBottom: '3px',
+    contents: [{ type: 'text', text: status, size: 'xs', color: st.fg, weight: 'bold' }],
+  };
 }
 
 function infoRow_(label, value) {
   return {
     type: 'box',
     layout: 'baseline',
-    spacing: 'sm',
+    spacing: 'md',
     contents: [
-      { type: 'text', text: label, color: '#8C8C8C', size: 'sm', flex: 3 },
-      { type: 'text', text: String(value || '-'), wrap: true, color: '#333333', size: 'sm', flex: 7 },
+      { type: 'text', text: label, color: UI.MUTED, size: 'sm', flex: 3 },
+      { type: 'text', text: String(value || '-'), wrap: true, color: UI.TEXT, size: 'sm', flex: 8 },
     ],
   };
 }
@@ -101,40 +128,98 @@ function requestBubble_(r, opts) {
   opts = opts || {};
   const status = r.status || 'ร่างคำขอ';
   const rows = [
-    infoRow_('ผู้ขอ', r.name + (r.position ? ' (' + r.position + ')' : '')),
+    infoRow_('ผู้ขอ', r.name + (r.position ? ' · ' + r.position : '')),
     infoRow_('วันที่', thaiDate_(r.date)),
-    infoRow_('เวลา', r.timeOut + ' - ' + r.timeBack + ' น.'),
+    infoRow_('เวลา', r.timeOut + '–' + r.timeBack + ' น.'),
     infoRow_('สถานที่', r.place),
     infoRow_('ภารกิจ', r.reason),
   ];
   if (r.approver) rows.push(infoRow_('ผู้พิจารณา', r.approver));
-  if (r.returnedAt) rows.push(infoRow_('กลับเมื่อ', r.returnedAt));
+  if (r.returnedAt) rows.push(infoRow_('กลับเมื่อ', r.returnedAt.slice(11) + ' น.'));
 
   const bubble = {
     type: 'bubble',
-    header: {
+    size: 'mega',
+    body: {
       type: 'box',
       layout: 'vertical',
-      backgroundColor: statusColor_(status),
-      paddingAll: '12px',
+      spacing: 'md',
+      paddingAll: '18px',
       contents: [
-        { type: 'text', text: opts.title || 'คำขอออกนอกสถานที่', color: '#FFFFFF', weight: 'bold', size: 'md' },
-        { type: 'text', text: (r.id ? r.id + ' • ' : '') + status, color: '#FFFFFF', size: 'xs' },
+        {
+          type: 'box',
+          layout: 'horizontal',
+          spacing: 'md',
+          contents: [
+            { type: 'text', text: opts.title || 'คำขอออกนอกสถานที่', weight: 'bold', size: 'md', color: UI.NAVY, flex: 1, wrap: true },
+            statusPill_(status),
+          ],
+        },
+        { type: 'text', text: r.id || 'ตรวจสอบข้อมูลก่อนส่ง', size: 'xs', color: UI.MUTED },
+        { type: 'separator', color: UI.LINE },
+        { type: 'box', layout: 'vertical', spacing: 'sm', contents: rows },
       ],
     },
-    body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: rows },
   };
   if (opts.buttons && opts.buttons.length) {
     bubble.footer = {
       type: 'box',
       layout: 'horizontal',
       spacing: 'sm',
+      paddingAll: '12px',
       contents: opts.buttons.map(function (b) {
         return { type: 'button', style: b.style || 'primary', color: b.color, height: 'sm', action: b.action };
       }),
     };
   }
   return bubble;
+}
+
+function uriAction_(label, uri) {
+  return { type: 'uri', label: label.slice(0, 40), uri: uri };
+}
+
+/** การ์ดเมนูหลัก: ปุ่มเปิดเว็บแอปบนมือถือ */
+function menuBubble_(user, pendingCount) {
+  const buttons = [
+    { type: 'button', style: 'primary', color: UI.BLUE, height: 'md', action: uriAction_('ยื่นคำขอออกนอกสถานที่', appLink_(user.userId, 'new')) },
+    { type: 'button', style: 'secondary', height: 'md', action: uriAction_('คำขอของฉัน', appLink_(user.userId, 'mine')) },
+  ];
+  if (isApprover_(user)) {
+    buttons.push({
+      type: 'button', style: 'primary', color: UI.NAVY, height: 'md',
+      action: uriAction_('พิจารณาคำขอ' + (pendingCount ? ' (' + pendingCount + ')' : ''), appLink_(user.userId, 'approve')),
+    });
+  }
+  buttons.push({
+    type: 'button', style: 'link', height: 'sm',
+    action: pbAction_('กรอกคำขอทีละขั้นในแชต', 'a=startWiz', 'ขอออก (ในแชต)'),
+  });
+  return {
+    type: 'bubble',
+    size: 'mega',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: UI.NAVY,
+      paddingAll: '18px',
+      contents: [
+        { type: 'text', text: CONFIG.SCHOOL_NAME, color: '#CBD5E1', size: 'xs' },
+        { type: 'text', text: 'ระบบขอออกนอกสถานที่', color: '#FFFFFF', size: 'lg', weight: 'bold' },
+      ],
+    },
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      paddingAll: '18px',
+      spacing: 'sm',
+      contents: [
+        { type: 'text', text: 'สวัสดี ' + user.name, weight: 'bold', color: UI.TEXT, wrap: true },
+        { type: 'text', text: 'แตะปุ่มด้านล่างเพื่อเปิดแบบฟอร์มบนมือถือ (ลิงก์ใช้ได้ ' + CONFIG.LINK_TTL_DAYS + ' วัน)', size: 'sm', color: UI.MUTED, wrap: true },
+      ],
+    },
+    footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '12px', contents: buttons },
+  };
 }
 
 function flex_(altText, contents) {
