@@ -36,10 +36,40 @@
 |---|---|
 | ข้อความที่มีรหัสคำขอ (เช่น `LV-691203-001`) | Flex การ์ดคำขอ ถ้ารออนุมัติจะมีปุ่ม อนุมัติ / ไม่อนุมัติ |
 | ผู้อนุมัติกดปุ่ม | Flex ผลการพิจารณา (คนอื่นกดจะได้ข้อความแจ้งว่าไม่มีสิทธิ์) |
-| บอตถูกเพิ่มเข้ากลุ่ม หรือพิมพ์ `ลิงก์` / `เมนู` / `ขอออก` | การ์ดพร้อมปุ่มเปิดหน้าเว็บ |
+| พิมพ์ `ลิงก์ขอออก` | การ์ดพร้อมปุ่มเปิดหน้าเว็บ |
 | `ผูกบัญชี ชื่อ-สกุล` (ผู้อนุมัติ ทำครั้งเดียว) | ผูกบัญชี LINE กับชื่อในรายชื่อ เพื่อให้กดอนุมัติได้ |
 
-ในกลุ่ม บอตไม่ตอบข้อความทั่วไป จึงไม่รบกวนการสนทนา
+ระบบนี้ตอบ**เฉพาะ** 4 กรณีข้างบน ข้อความและ event อื่นทั้งหมดไม่ตอบ และถ้าตั้งค่าไว้จะส่งต่อให้ระบบเดิม (ดูหัวข้อถัดไป)
+
+## ใช้บอตร่วมกับระบบเดิม (webhook ถูกใช้อยู่แล้ว)
+
+LINE OA ตั้ง webhook ได้ URL เดียว และกลุ่ม LINE มีบอตได้ตัวเดียว ระบบนี้จึงทำหน้าที่เป็น**ตัวรับหน้า**:
+
+```
+LINE ──webhook──> Apps Script (ระบบนี้)
+                    ├─ event ของระบบขอออกนอกสถานที่ → ตอบเอง (Reply)
+                    └─ event อื่นทั้งหมด → ส่งต่อไป webhook เดิม (เซ็น X-Line-Signature ใหม่)
+```
+
+event ของระบบนี้ไม่ถูกส่งต่อ และ event อื่นระบบนี้ไม่ตอบ จึงไม่ตอบชนกัน
+postback ของระบบนี้ขึ้นต้นด้วย `leave=` เพื่อแยกจากปุ่มของระบบเดิม
+
+**ขั้นตอนตั้งค่า**
+1. จด URL webhook ปัจจุบันจาก LINE Developers > Messaging API > Webhook URL (ของระบบเดิม)
+2. ใน Script properties เพิ่ม
+   - `FORWARD_WEBHOOK_URL` = URL webhook เดิมจากข้อ 1
+   - `LINE_CHANNEL_SECRET` = Channel secret (LINE Developers > Basic settings)
+3. รันฟังก์ชัน `testForward` ใน Apps Script ถ้า log ไม่มี error แปลว่าระบบเดิมรับได้
+4. เปลี่ยน Webhook URL ใน LINE Developers เป็น URL `/exec` ของระบบนี้
+5. ทดสอบใช้งานระบบเดิมตามปกติ (เช่นคำสั่งหรือ Rich menu เดิม) ว่ายังตอบได้
+
+**ย้อนกลับ:** ถ้ามีปัญหา เปลี่ยน Webhook URL ใน LINE Developers กลับเป็น URL เดิม ระบบเดิมจะทำงานเหมือนก่อนทันที
+
+**ข้อควรทราบ**
+- ระบบเดิมจะได้รับ event ช้าลงเล็กน้อย (ประมาณ 1–2 วินาทีจากการผ่าน Apps Script)
+- ถ้า Apps Script ล่มหรือโควตาเต็ม ระบบเดิมจะไม่ได้รับ event ไปด้วย (UrlFetch ของบัญชี Google ทั่วไปได้ 20,000 ครั้ง/วัน, Google Workspace 100,000 ครั้ง/วัน — 1 ข้อความในกลุ่ม = 1 ครั้ง)
+- ระบบเดิมที่ตรวจ `X-Line-Signature` ใช้ได้ปกติ แต่ถ้าระบบเดิมจำกัด IP ผู้ส่งให้เป็นของ LINE เท่านั้น จะรับไม่ได้
+- ระบบเดิมจะไม่เห็นข้อความที่มีรหัสคำขอ (`LV-...`), `ลิงก์ขอออก`, `ผูกบัญชี ...` และปุ่ม `leave=` ของระบบนี้
 
 ## ข้อมูลใน Google Sheet
 
@@ -55,6 +85,7 @@ src/
   appsscript.json   การตั้งค่าโปรเจกต์ (เขตเวลา Asia/Bangkok, Web app)
   Config.js         ชื่อโรงเรียน ชื่อกลุ่ม LINE รายการภารกิจ คอลัมน์ในชีต
   Main.js           doGet (หน้าเว็บ), doPost (webhook LINE) และ Flex ของคำขอ
+  Relay.js          ส่งต่อ event อื่นให้ระบบเดิมที่ใช้บอตตัวเดียวกัน
   Service.js        ตรรกะหลัก: ยื่น/ยกเลิก/อนุมัติ/แจ้งกลับ, ตรวจข้อมูล, ข้อความแจ้งเข้ากลุ่ม
   Api.js            ฟังก์ชันที่หน้าเว็บเรียกผ่าน google.script.run
   App.html          หน้าเว็บ (HTML/CSS/JS ในไฟล์เดียว)
@@ -66,16 +97,16 @@ src/
 ## วิธีติดตั้ง
 
 ### 1. LINE Official Account
-1. เข้า [LINE Developers Console](https://developers.line.biz/console/) สร้าง **Messaging API channel**
-2. แท็บ **Messaging API**: กด Issue **Channel access token (long-lived)** แล้วเก็บไว้
-3. เปิด **Allow bot to join group chats**
-4. ใน [LINE Official Account Manager](https://manager.line.biz/) > ตั้งค่า > การตอบกลับ:
-   ปิด **ข้อความตอบกลับอัตโนมัติ** และ **ข้อความทักทาย** แล้วเปิด **Webhook**
+ใช้ LINE OA ตัวเดิมที่อยู่ในกลุ่มบุคลากรได้เลย ต้องใช้:
+- **Channel access token (long-lived)** — LINE Developers > Messaging API
+- **Channel secret** — LINE Developers > Basic settings (ใช้เมื่อส่งต่อ webhook ให้ระบบเดิม)
+
+ถ้าเป็น OA ใหม่: เปิด **Allow bot to join group chats** และใน LINE Official Account Manager เปิด **Webhook**
 
 ### 2. Google Sheet และ Apps Script
 1. สร้าง Google Sheet ใหม่ > เมนู **ส่วนขยาย > Apps Script**
 2. สร้างไฟล์ตามโฟลเดอร์ `src/` แล้วคัดลอกโค้ดไปวาง:
-   ไฟล์ **Script** ชื่อ `Config`, `Main`, `Service`, `Api`, `Line`, `Sheet`, `Setup` และไฟล์ **HTML** ชื่อ `App`
+   ไฟล์ **Script** ชื่อ `Config`, `Main`, `Relay`, `Service`, `Api`, `Line`, `Sheet`, `Setup` และไฟล์ **HTML** ชื่อ `App`
    - ใน **Project Settings** ติ๊ก *Show "appsscript.json"* แล้วคัดลอก `src/appsscript.json` ไปวางทับ
    - หรือใช้ [clasp](https://github.com/google/clasp): คัดลอก `.clasp.json.example` เป็น `.clasp.json` ใส่ Script ID แล้วรัน `clasp push`
 3. แก้ `SCHOOL_NAME` และ `LINE_GROUP_NAME` ใน `Config.js`
@@ -88,9 +119,9 @@ src/
 
 ### 3. Deploy เป็น Web app
 1. **Deploy > New deployment > Web app** — Execute as: **Me**, Who has access: **Anyone**
-2. คัดลอก URL ที่ลงท้ายด้วย `/exec`
-   - นำไปใส่ LINE Developers > Messaging API > **Webhook URL** แล้วเปิด **Use webhook**
-   - URL เดียวกันนี้คือ**ลิงก์หน้าเว็บ**สำหรับครู
+2. คัดลอก URL ที่ลงท้ายด้วย `/exec` — URL นี้คือ**ลิงก์หน้าเว็บ**สำหรับครู
+3. ถ้า webhook ของ OA ถูกใช้โดยระบบอื่นอยู่ ให้ทำตามหัวข้อ “ใช้บอตร่วมกับระบบเดิม” **ก่อน** เปลี่ยน Webhook URL
+   ถ้าไม่มีระบบอื่น นำ URL ไปใส่ LINE Developers > Messaging API > **Webhook URL** แล้วเปิด **Use webhook** ได้เลย
 
 > ปุ่ม **Verify** ของ LINE อาจแจ้ง error เพราะ Apps Script ตอบด้วย redirect (302) แต่ webhook ใช้งานได้ปกติ ให้ทดสอบด้วยข้อความจริง
 >
@@ -99,7 +130,7 @@ src/
 > เมื่อแก้โค้ด ต้อง **Deploy > Manage deployments > แก้ไข > Version: New version** เพื่อให้ URL เดิมใช้โค้ดใหม่
 
 ### 4. ตั้งค่ากลุ่ม LINE
-1. เพิ่มบอตเข้า**กลุ่มบุคลากร** (ชื่อตรงกับ `LINE_GROUP_NAME`) บอตจะส่งการ์ดพร้อมลิงก์หน้าเว็บให้
+1. ตรวจว่าบอตอยู่ใน**กลุ่มบุคลากร** (ชื่อตรงกับ `LINE_GROUP_NAME`) แล้วพิมพ์ `ลิงก์ขอออก` บอตจะส่งการ์ดพร้อมลิงก์หน้าเว็บ
 2. ผู้บริหารแต่ละคน แอดบอตเป็นเพื่อน แล้วพิมพ์ในแชตส่วนตัวครั้งเดียว: `ผูกบัญชี ชื่อ-สกุล` (ตรงกับชีต Users)
 3. (แนะนำ) ปักหมุดลิงก์หน้าเว็บในกลุ่ม หรือสร้าง **Rich menu** ปุ่มชนิด **ลิงก์** ไปที่ URL `/exec`
 

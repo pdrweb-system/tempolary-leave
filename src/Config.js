@@ -6,6 +6,8 @@
  *   SPREADSHEET_ID             (ไม่บังคับ) ถ้าสคริปต์ไม่ได้ผูกกับชีต ให้ใส่ ID ของ Google Sheet
  *   LINE_BOT_USER_ID           (ไม่บังคับ) Bot user ID (Uxxxx) ใช้ตรวจว่า webhook มาจากบอตของเราจริง
  *   WEBAPP_URL                 (ไม่บังคับ) URL /exec ของหน้าเว็บ ใช้ในปุ่มของ Flex ถ้าไม่ใส่ระบบหาเอง
+ *   FORWARD_WEBHOOK_URL        (ไม่บังคับ) webhook เดิมของระบบอื่นที่ใช้บอตตัวเดียวกัน — event อื่นจะถูกส่งต่อไปที่นี่
+ *   LINE_CHANNEL_SECRET        (จำเป็นถ้าส่งต่อ) Channel secret ใช้เซ็น X-Line-Signature ให้ระบบเดิม
  */
 const CONFIG = {
   SCHOOL_NAME: 'โรงเรียนของเรา',

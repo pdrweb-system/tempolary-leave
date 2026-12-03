@@ -2,6 +2,7 @@
  * จุดเข้าของระบบ
  * - doGet  : หน้าเว็บยื่นคำขอ (ลิงก์เดียวใช้ได้ทุกคน)
  * - doPost : Webhook ของ LINE — บอตตอบด้วย Reply API เท่านั้น (ไม่เสียโควตาข้อความ)
+ *            event ที่ไม่ใช่ของระบบนี้ ส่งต่อให้ระบบเดิมที่ใช้บอตตัวเดียวกัน (ดู Relay.js)
  *
  * ขั้นตอน: ยื่นคำขอบนหน้าเว็บ → หน้าเว็บเปิด LINE ให้ส่งรหัสคำขอเข้ากลุ่ม
  *        → บอตในกลุ่มเห็นรหัส แล้วตอบเป็น Flex พร้อมปุ่มอนุมัติ/ไม่อนุมัติ
@@ -17,9 +18,10 @@ function doGet() {
 }
 
 function doPost(e) {
+  const raw = (e && e.postData && e.postData.contents) || '';
   let body;
   try {
-    body = JSON.parse(e.postData.contents);
+    body = JSON.parse(raw);
   } catch (err) {
     return ok_();
   }
@@ -28,16 +30,34 @@ function doPost(e) {
   const botId = getProp_('LINE_BOT_USER_ID');
   if (botId && body.destination !== botId) return ok_();
 
-  withLock_(function () {
-    (body.events || []).forEach(function (ev) {
-      try {
-        handleEvent_(ev);
-      } catch (err) {
-        if (!err || !err.userFacing) console.error(err && err.stack ? err.stack : err);
-        reply_(ev.replyToken, err && err.userFacing ? err.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่');
-      }
-    });
+  // แยก event: ของระบบขอออกนอกสถานที่ทำเอง ที่เหลือส่งต่อให้ระบบเดิม (ถ้าตั้ง FORWARD_WEBHOOK_URL)
+  const mine = [];
+  const others = [];
+  (body.events || []).forEach(function (ev) {
+    let ours = false;
+    try {
+      ours = isLeaveEvent_(ev);
+    } catch (err) {
+      console.error(err && err.stack ? err.stack : err);
+    }
+    (ours ? mine : others).push(ev);
   });
+
+  // ส่งต่อก่อน เพื่อให้ระบบเดิมได้รับ event เร็วที่สุด
+  if (others.length || !(body.events || []).length) forwardEvents_(body.destination, others);
+
+  if (mine.length) {
+    withLock_(function () {
+      mine.forEach(function (ev) {
+        try {
+          handleEvent_(ev);
+        } catch (err) {
+          if (!err || !err.userFacing) console.error(err && err.stack ? err.stack : err);
+          reply_(ev.replyToken, err && err.userFacing ? err.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่');
+        }
+      });
+    });
+  }
   return ok_();
 }
 
@@ -45,49 +65,52 @@ function ok_() {
   return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
 }
 
+// คำสั่งของระบบนี้ (ตั้งให้เฉพาะเจาะจง เพื่อไม่ชนกับคำสั่งของระบบอื่นที่ใช้บอตตัวเดียวกัน)
+const LINK_CMD_RE = /^(ลิงก์ขอออก|ลิงค์ขอออก|ขอออกนอกสถานที่)$/;
+const BIND_CMD_RE = /^ผูกบัญชี\s+(.+)$/;
+
+/** event นี้เป็นของระบบขอออกนอกสถานที่หรือไม่ (ถ้าไม่ใช่ จะถูกส่งต่อให้ระบบเดิม) */
+function isLeaveEvent_(ev) {
+  if (ev.type === 'postback') {
+    return !!parseData_(ev.postback && ev.postback.data).leave;
+  }
+  if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text') return false;
+  const text = ev.message.text.trim();
+  if (LINK_CMD_RE.test(text) || BIND_CMD_RE.test(text)) return true;
+  const m = REQ_ID_RE.exec(text);
+  return !!(m && findRequest_(m[0]));
+}
+
 function handleEvent_(ev) {
   if (!ev.replyToken || (ev.deliveryContext && ev.deliveryContext.isRedelivery)) return;
-  const inChat = ev.source && ev.source.type === 'user';
-
-  if (ev.type === 'join' || ev.type === 'follow') {
-    return reply_(ev.replyToken, flex_('ระบบขอออกนอกสถานที่', linkBubble_()));
-  }
   if (ev.type === 'postback') return handlePostback_(ev);
-  if (ev.type !== 'message' || ev.message.type !== 'text') return;
 
   const text = ev.message.text.trim();
   const token = ev.replyToken;
 
-  // 1) ข้อความที่มีรหัสคำขอ → แสดง Flex ของคำขอนั้น
+  // 1) ผูกบัญชี LINE ของผู้อนุมัติ (ทำครั้งเดียว)
+  const bind = BIND_CMD_RE.exec(text);
+  if (bind) return linkApprover_(token, ev.source.userId, bind[1].trim());
+
+  // 2) ขอลิงก์หน้าเว็บ
+  if (LINK_CMD_RE.test(text)) return reply_(token, flex_('ระบบขอออกนอกสถานที่', linkBubble_()));
+
+  // 3) ข้อความที่มีรหัสคำขอ → แสดง Flex ของคำขอนั้น
   const m = REQ_ID_RE.exec(text);
-  if (m) {
-    const r = findRequest_(m[0]);
-    if (!r) return inChat ? reply_(token, 'ไม่พบคำขอ ' + m[0]) : null;
-    return reply_(token, requestFlex_(r));
-  }
-
-  // 2) ผูกบัญชี LINE ของผู้อนุมัติ (ทำครั้งเดียว)
-  const link = /^ผูกบัญชี\s+(.+)$/.exec(text);
-  if (link) return linkApprover_(token, ev.source.userId, link[1].trim());
-
-  if (/^(ไอดี|myid)$/i.test(text)) return reply_(token, 'LINE userId ของคุณ:\n' + (ev.source.userId || '-'));
-
-  // 3) ขอลิงก์หน้าเว็บ (ในกลุ่มตอบเฉพาะคำสั่ง เพื่อไม่รบกวนการสนทนา)
-  if (/^(เมนู|ลิงก์|ลิงค์|ฟอร์ม|ขอออก|ยื่นคำขอ)$/.test(text) || inChat) {
-    return reply_(token, flex_('ระบบขอออกนอกสถานที่', linkBubble_()));
-  }
+  const r = m && findRequest_(m[0]);
+  if (r) reply_(token, requestFlex_(r));
 }
 
 function handlePostback_(ev) {
   const token = ev.replyToken;
   const data = parseData_(ev.postback.data);
-  if (data.a !== 'approve' && data.a !== 'reject') return;
+  if (data.leave !== 'approve' && data.leave !== 'reject') return;
 
   const approver = findApproverByLine_(ev.source.userId);
   if (!isApprover_(approver)) {
     return reply_(token, 'เฉพาะผู้มีสิทธิ์อนุมัติเท่านั้น\nหากเป็นผู้อนุมัติ พิมพ์: ผูกบัญชี ชื่อ-สกุล (ตามรายชื่อในระบบ)');
   }
-  const r = svcDecide_(approver, data.id, data.a === 'approve');
+  const r = svcDecide_(approver, data.id, data.leave === 'approve');
   reply_(token, requestFlex_(r));
 }
 
@@ -109,8 +132,8 @@ function linkApprover_(token, userId, name) {
 function requestFlex_(r) {
   const buttons = r.status === STATUS.PENDING
     ? [
-      { style: 'secondary', action: pbAction_('ไม่อนุมัติ', buildData_({ a: 'reject', id: r.id }), 'ไม่อนุมัติ ' + r.id) },
-      { style: 'primary', color: UI.GREEN, action: pbAction_('อนุมัติ', buildData_({ a: 'approve', id: r.id }), 'อนุมัติ ' + r.id) },
+      { style: 'secondary', action: pbAction_('ไม่อนุมัติ', buildData_({ leave: 'reject', id: r.id }), 'ไม่อนุมัติ ' + r.id) },
+      { style: 'primary', color: UI.GREEN, action: pbAction_('อนุมัติ', buildData_({ leave: 'approve', id: r.id }), 'อนุมัติ ' + r.id) },
     ]
     : [];
   const titles = {};
