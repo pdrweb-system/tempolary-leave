@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <base target="_top">
+<title>ขอออกนอกสถานที่</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1E3A5F">
@@ -334,8 +335,9 @@
     </div>
   </dialog>
 
+<script src="config.js"></script>
 <script>
-  var BOOT = <?!= boot ?>;
+  var CFG = window.LEAVE_CONFIG || {};
 
   // ---------------- Icons (Lucide, stroke 2) ----------------
   var ICONS = {
@@ -391,15 +393,23 @@
   };
 
   // ---------------- Server calls ----------------
+  var NET_ERR = 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+  /** เรียก API บน Apps Script (ใช้ text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ซึ่ง Apps Script ไม่รองรับ) */
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
-    return new Promise(function (resolve, reject) {
-      google.script.run
-        .withSuccessHandler(function (res) {
-          if (res && res.ok) resolve(res.data); else reject(new Error((res && res.error) || 'เกิดข้อผิดพลาด'));
-        })
-        .withFailureHandler(function () { reject(new Error('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); })
-        [fn].apply(null, args);
+    return fetch(CFG.apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ api: fn, args: args }),
+      redirect: 'follow'
+    }).then(function (r) {
+      if (!r.ok) throw new Error(NET_ERR);
+      return r.json().catch(function () { throw new Error('API ตอบกลับไม่ถูกต้อง ตรวจสอบ apiUrl ใน config.js และการ Deploy (Who has access: Anyone)'); });
+    }, function () {
+      throw new Error(NET_ERR);
+    }).then(function (res) {
+      if (res && res.ok) return res.data;
+      throw new Error((res && res.error) || 'เกิดข้อผิดพลาด');
     });
   }
 
@@ -798,12 +808,17 @@
   });
 
   // ---------------- Start ----------------
-  $('#school').textContent = BOOT.school;
+  $('#school').textContent = CFG.school || '';
   $('#refresh').innerHTML = icon('refresh');
   $('#refresh').addEventListener('click', function () { loadView(true).then(function () { toast('อัปเดตข้อมูลแล้ว'); }); });
+  if (!CFG.apiUrl) {
+    $('#main').innerHTML = emptyState('alert', 'ยังไม่ได้ตั้งค่าระบบ', 'ผู้ดูแลระบบต้องใส่ URL /exec ของ Apps Script ในไฟล์ config.js');
+    throw new Error('LEAVE_CONFIG.apiUrl is not set');
+  }
   $('#main').innerHTML = skeleton();
   call('apiInit').then(function (d) {
     S.init = d;
+    if (d.school) { $('#school').textContent = d.school; document.title = 'ขอออกนอกสถานที่ | ' + d.school; }
     if (S.me && staffNames().indexOf(S.me) < 0) setMe('');
     renderNav();
     render();

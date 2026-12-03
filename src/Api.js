@@ -1,7 +1,21 @@
 /**
- * ฟังก์ชันที่หน้าเว็บเรียกผ่าน google.script.run
+ * API ที่หน้าเว็บ (GitHub Pages) เรียกผ่าน doPost: { api: 'apiInit', args: [...] }
  * ทุกฟังก์ชันคืน { ok, data } หรือ { ok:false, error }
  */
+
+function handleApi_(name, args) {
+  const routes = {
+    apiInit: apiInit,
+    apiSubmit: apiSubmit,
+    apiMine: apiMine,
+    apiCancel: apiCancel,
+    apiReturn: apiReturn,
+    apiToday: apiToday,
+  };
+  const fn = routes[name];
+  if (!fn) return { ok: false, error: 'ไม่รู้จักคำสั่ง ' + name };
+  return fn.apply(null, Array.isArray(args) ? args : []);
+}
 
 function api_(fn) {
   try {
@@ -35,6 +49,7 @@ function pub_(r) {
 function apiInit() {
   return api_(function () {
     return {
+      school: CONFIG.SCHOOL_NAME,
       staff: allStaff_().map(function (u) { return { name: u.name, position: u.position }; }),
       reasons: CONFIG.REASONS,
       groupName: CONFIG.LINE_GROUP_NAME,

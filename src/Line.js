@@ -199,7 +199,7 @@ function linkBubble_() {
 }
 
 function webAppUrl_() {
-  return getProp_('WEBAPP_URL') || ScriptApp.getService().getUrl();
+  return CONFIG.WEB_URL;
 }
 
 function flex_(altText, contents) {

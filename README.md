@@ -1,8 +1,8 @@
 # ระบบบันทึกการขอออกนอกสถานที่ (โรงเรียน)
 
-บุคลากรยื่นคำขอผ่าน**หน้าเว็บบนมือถือ** ข้อมูลเก็บใน **Google Sheet**
+บุคลากรยื่นคำขอผ่าน**หน้าเว็บบนมือถือ** (GitHub Pages: https://pdrweb-system.github.io/tempolary-leave/) ข้อมูลเก็บใน **Google Sheet**
 บอต **LINE** แสดงคำขอเป็น **Flex message** ในกลุ่มบุคลากร ผู้บริหารกดอนุมัติจากการ์ดได้ทันที
-ทั้งหมดทำงานบน **Google Apps Script** (ไม่ต้องมีเซิร์ฟเวอร์) และบอตใช้ **Reply API** อย่างเดียว จึง**ไม่เสียโควตาข้อความ**
+หน้าเว็บเป็นไฟล์ static บน GitHub Pages เรียก API ที่ **Google Apps Script** (ไม่ต้องมีเซิร์ฟเวอร์) และบอตใช้ **Reply API** อย่างเดียว จึง**ไม่เสียโควตาข้อความ**
 
 ## ขั้นตอนการทำงาน
 
@@ -81,14 +81,15 @@ postback ของระบบนี้ขึ้นต้นด้วย `leave=
 ## โครงสร้างไฟล์
 
 ```
-src/
+index.html          หน้าเว็บ (GitHub Pages) — HTML/CSS/JS ในไฟล์เดียว เรียก API ด้วย fetch
+config.js           ตั้งค่าหน้าเว็บ: apiUrl = URL /exec ของ Apps Script
+src/                โค้ด Apps Script (API + webhook LINE)
   appsscript.json   การตั้งค่าโปรเจกต์ (เขตเวลา Asia/Bangkok, Web app)
   Config.js         ชื่อโรงเรียน ชื่อกลุ่ม LINE รายการภารกิจ คอลัมน์ในชีต
-  Main.js           doGet (หน้าเว็บ), doPost (webhook LINE) และ Flex ของคำขอ
+  Main.js           doPost: รับ API จากหน้าเว็บ และ webhook LINE, Flex ของคำขอ
   Relay.js          ส่งต่อ event อื่นให้ระบบเดิมที่ใช้บอตตัวเดียวกัน
   Service.js        ตรรกะหลัก: ยื่น/ยกเลิก/อนุมัติ/แจ้งกลับ, ตรวจข้อมูล, ข้อความแจ้งเข้ากลุ่ม
-  Api.js            ฟังก์ชันที่หน้าเว็บเรียกผ่าน google.script.run
-  App.html          หน้าเว็บ (HTML/CSS/JS ในไฟล์เดียว)
+  Api.js            API ที่หน้าเว็บเรียก (apiInit, apiSubmit, apiMine, apiCancel, apiReturn, apiToday)
   Line.js           เรียก Reply API, สร้าง Flex, วันที่แบบไทย
   Sheet.js          อ่าน/เขียน Google Sheet
   Setup.js          สร้างชีตและหัวตาราง (setup) และทดสอบ token
@@ -106,10 +107,10 @@ src/
 ### 2. Google Sheet และ Apps Script
 1. สร้าง Google Sheet ใหม่ > เมนู **ส่วนขยาย > Apps Script**
 2. สร้างไฟล์ตามโฟลเดอร์ `src/` แล้วคัดลอกโค้ดไปวาง:
-   ไฟล์ **Script** ชื่อ `Config`, `Main`, `Relay`, `Service`, `Api`, `Line`, `Sheet`, `Setup` และไฟล์ **HTML** ชื่อ `App`
+   ไฟล์ **Script** ชื่อ `Config`, `Main`, `Relay`, `Service`, `Api`, `Line`, `Sheet`, `Setup` (ไม่มีไฟล์ HTML — หน้าเว็บอยู่บน GitHub Pages)
    - ใน **Project Settings** ติ๊ก *Show "appsscript.json"* แล้วคัดลอก `src/appsscript.json` ไปวางทับ
    - หรือใช้ [clasp](https://github.com/google/clasp): คัดลอก `.clasp.json.example` เป็น `.clasp.json` ใส่ Script ID แล้วรัน `clasp push`
-3. แก้ `SCHOOL_NAME` และ `LINE_GROUP_NAME` ใน `Config.js`
+3. แก้ `SCHOOL_NAME`, `LINE_GROUP_NAME` และ `WEB_URL` (URL หน้าเว็บ GitHub Pages) ใน `Config.js`
 4. **Project Settings > Script properties** เพิ่ม `LINE_CHANNEL_ACCESS_TOKEN`
    (ไม่บังคับ: `LINE_BOT_USER_ID` = Bot user ID `U...` เพื่อกรอง webhook ปลอม)
 5. เลือกฟังก์ชัน `setup` แล้วกด **Run** (อนุญาตสิทธิ์ครั้งแรก) ระบบจะสร้างชีต Users และ Requests
@@ -119,13 +120,15 @@ src/
 
 ### 3. Deploy เป็น Web app
 1. **Deploy > New deployment > Web app** — Execute as: **Me**, Who has access: **Anyone**
-2. คัดลอก URL ที่ลงท้ายด้วย `/exec` — URL นี้คือ**ลิงก์หน้าเว็บ**สำหรับครู
+2. คัดลอก URL ที่ลงท้ายด้วย `/exec` แล้วใส่ใน `config.js` ที่รากของ repo (`apiUrl: 'https://script.google.com/macros/s/.../exec'`) แล้ว commit/push
+   GitHub Pages จะอัปเดตหน้าเว็บภายในไม่กี่นาที (เปิด URL `/exec` ตรง ๆ จะเห็นข้อความ “API … ทำงานปกติ”)
 3. ถ้า webhook ของ OA ถูกใช้โดยระบบอื่นอยู่ ให้ทำตามหัวข้อ “ใช้บอตร่วมกับระบบเดิม” **ก่อน** เปลี่ยน Webhook URL
    ถ้าไม่มีระบบอื่น นำ URL ไปใส่ LINE Developers > Messaging API > **Webhook URL** แล้วเปิด **Use webhook** ได้เลย
 
 > ปุ่ม **Verify** ของ LINE อาจแจ้ง error เพราะ Apps Script ตอบด้วย redirect (302) แต่ webhook ใช้งานได้ปกติ ให้ทดสอบด้วยข้อความจริง
 >
-> ถ้าปุ่มในการ์ดของบอตเปิดลิงก์ผิด (เช่นลงท้าย `/dev`) ให้ใส่ URL `/exec` ใน Script property `WEBAPP_URL`
+> หน้าเว็บเรียก Apps Script แบบ `POST` (Content-Type `text/plain`) ซึ่ง Apps Script ตอบกลับพร้อมอนุญาต CORS ให้อยู่แล้ว
+> ต้อง Deploy แบบ **Who has access: Anyone** ไม่เช่นนั้นหน้าเว็บจะขึ้นว่า “API ตอบกลับไม่ถูกต้อง”
 >
 > เมื่อแก้โค้ด ต้อง **Deploy > Manage deployments > แก้ไข > Version: New version** เพื่อให้ URL เดิมใช้โค้ดใหม่
 

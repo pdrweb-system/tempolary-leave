@@ -1,7 +1,7 @@
 /**
  * จุดเข้าของระบบ
- * - doGet  : หน้าเว็บยื่นคำขอ (ลิงก์เดียวใช้ได้ทุกคน)
- * - doPost : Webhook ของ LINE — บอตตอบด้วย Reply API เท่านั้น (ไม่เสียโควตาข้อความ)
+ * - หน้าเว็บอยู่ที่ GitHub Pages (index.html ในรากของ repo) และเรียก API ผ่าน doPost
+ * - doPost : { api, args } จากหน้าเว็บ หรือ Webhook ของ LINE — บอตตอบด้วย Reply API เท่านั้น (ไม่เสียโควตาข้อความ)
  *            event ที่ไม่ใช่ของระบบนี้ ส่งต่อให้ระบบเดิมที่ใช้บอตตัวเดียวกัน (ดู Relay.js)
  *
  * ขั้นตอน: ยื่นคำขอบนหน้าเว็บ → หน้าเว็บเปิด LINE ให้ส่งรหัสคำขอเข้ากลุ่ม
@@ -10,11 +10,9 @@
  */
 
 function doGet() {
-  const tpl = HtmlService.createTemplateFromFile('App');
-  tpl.boot = JSON.stringify({ school: CONFIG.SCHOOL_NAME }).replace(/</g, '\\u003c');
-  return tpl.evaluate()
-    .setTitle('ขอออกนอกสถานที่ | ' + CONFIG.SCHOOL_NAME)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  return ContentService.createTextOutput(
+    'API ระบบขอออกนอกสถานที่ ' + CONFIG.SCHOOL_NAME + ' ทำงานปกติ\nหน้าเว็บ: ' + webAppUrl_()
+  );
 }
 
 function doPost(e) {
@@ -25,6 +23,9 @@ function doPost(e) {
   } catch (err) {
     return ok_();
   }
+
+  // คำขอจากหน้าเว็บ (GitHub Pages) มี field "api"
+  if (body && body.api) return json_(handleApi_(body.api, body.args));
 
   // Apps Script อ่าน header X-Line-Signature ไม่ได้ จึงตรวจ destination แทน (ถ้าตั้งค่าไว้)
   const botId = getProp_('LINE_BOT_USER_ID');
@@ -59,6 +60,10 @@ function doPost(e) {
     });
   }
   return ok_();
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function ok_() {

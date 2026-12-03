@@ -5,12 +5,12 @@
  *   LINE_CHANNEL_ACCESS_TOKEN  (จำเป็น)  Channel access token (long-lived) ของ LINE OA
  *   SPREADSHEET_ID             (ไม่บังคับ) ถ้าสคริปต์ไม่ได้ผูกกับชีต ให้ใส่ ID ของ Google Sheet
  *   LINE_BOT_USER_ID           (ไม่บังคับ) Bot user ID (Uxxxx) ใช้ตรวจว่า webhook มาจากบอตของเราจริง
- *   WEBAPP_URL                 (ไม่บังคับ) URL /exec ของหน้าเว็บ ใช้ในปุ่มของ Flex ถ้าไม่ใส่ระบบหาเอง
  *   FORWARD_WEBHOOK_URL        (ไม่บังคับ) webhook เดิมของระบบอื่นที่ใช้บอตตัวเดียวกัน — event อื่นจะถูกส่งต่อไปที่นี่
  *   LINE_CHANNEL_SECRET        (จำเป็นถ้าส่งต่อ) Channel secret ใช้เซ็น X-Line-Signature ให้ระบบเดิม
  */
 const CONFIG = {
   SCHOOL_NAME: 'โรงเรียนของเรา',
+  WEB_URL: 'https://pdrweb-system.github.io/tempolary-leave/', // หน้าเว็บยื่นคำขอ (GitHub Pages) ใช้ในปุ่มของ Flex
   LINE_GROUP_NAME: 'กลุ่มบุคลากร', // ชื่อกลุ่ม LINE ที่มีบอตอยู่ (หน้าเว็บบอกผู้ขอว่าต้องส่งเข้ากลุ่มไหน)
   TIMEZONE: 'Asia/Bangkok',
   SHEETS: {
