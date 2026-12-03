@@ -4,6 +4,6 @@
  *         Deploy > Manage deployments > คัดลอก Web app URL
  */
 window.LEAVE_CONFIG = {
-  apiUrl: '',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbwD3tjbK1TDrVy3uzX4twp1JpNHGw9eKyVwZn98uvDNAJxkmyg43bKG9JBbyATGYmJpyQ/exec',
   school: '',
 };
