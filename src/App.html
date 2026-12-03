@@ -285,6 +285,27 @@
     main { padding-top: var(--space-5); }
     .page-head h2 { font-size: 22px; }
   }
+
+  /* ---------- Select ---------- */
+  select.input {
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+
+  /* ---------- LINE share ---------- */
+  .btn-line { background: #038C3C; color: #FFFFFF; font-size: 19px; font-weight: 700; min-height: 56px; text-decoration: none; }
+  .btn-line svg { width: 24px; height: 24px; }
+  a.btn { text-decoration: none; }
+  .steps { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
+  .steps li { display: flex; align-items: center; gap: var(--space-3); font-size: 15px; }
+  .steps .dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; font-size: 14px; background: var(--muted); color: var(--muted-fg); }
+  .steps .done .dot { background: var(--st-approved-bg); color: var(--st-approved-fg); }
+  .steps .now { font-weight: 700; }
+  .steps .now .dot { background: var(--secondary); color: var(--on-secondary); }
+  .steps .dot svg { width: 16px; height: 16px; }
+  .callout { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--chip-on-bg); color: var(--chip-on-fg); font-size: 15px; margin-bottom: var(--space-3); }
+  .who-pick { margin-bottom: var(--space-3); }
 </style>
 </head>
 <body>
@@ -298,7 +319,7 @@
     </div>
   </header>
 
-  <main id="main" tabindex="-1" aria-live="polite"></main>
+  <main id="main" tabindex="-1"></main>
 
   <nav class="bottom-nav" id="nav" aria-label="เมนูหลัก" hidden><ul id="nav-list"></ul></nav>
 
@@ -320,7 +341,6 @@
   var ICONS = {
     plus: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>',
     list: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
-    approve: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
     pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
@@ -334,7 +354,7 @@
     inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'
+    chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'
   };
   function icon(name, cls) {
     return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
@@ -364,6 +384,12 @@
   function initial(name) { return esc((name || '?').replace(/^(นาย|นางสาว|นาง|ผอ\.|ดร\.)\s*/, '').charAt(0)); }
   var STATUS_CLASS = { 'รออนุมัติ': 'pending', 'อนุมัติ': 'approved', 'ไม่อนุมัติ': 'rejected', 'ยกเลิก': 'cancelled' };
 
+  // จำชื่อผู้ใช้ไว้ในเครื่อง ไม่ต้องเลือกใหม่ทุกครั้ง
+  var store = {
+    get: function () { try { return localStorage.getItem('leave.name') || ''; } catch (e) { return ''; } },
+    set: function (v) { try { localStorage.setItem('leave.name', v); } catch (e) { /* โหมดส่วนตัว */ } }
+  };
+
   // ---------------- Server calls ----------------
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
@@ -373,7 +399,7 @@
           if (res && res.ok) resolve(res.data); else reject(new Error((res && res.error) || 'เกิดข้อผิดพลาด'));
         })
         .withFailureHandler(function () { reject(new Error('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); })
-        [fn].apply(null, [BOOT.token].concat(args));
+        [fn].apply(null, args);
     });
   }
 
@@ -403,45 +429,43 @@
   }
 
   // ---------------- State ----------------
-  var S = { view: BOOT.view, data: null, form: null, lastSubmitted: null };
+  // view: new | mine | today
+  var S = { view: 'new', init: null, me: store.get(), form: null, submitted: null, mine: null, today: null, loading: false };
 
-  function setData(data) {
-    S.data = data;
-    if (!S.data.user.approver && (S.view === 'approve' || S.view === 'today')) S.view = 'new';
-    renderNav();
-    render();
-  }
-
-  function load(silent) {
-    var btn = $('#refresh');
-    btn.classList.add('spin'); btn.disabled = true;
-    if (!silent && !S.data) renderSkeleton();
-    return call('apiState').then(setData).catch(function (e) {
-      if (!S.data) renderFatal(e.message); else toast(e.message, true);
-    }).then(function () { btn.classList.remove('spin'); btn.disabled = false; });
+  function staffNames() { return S.init.staff.map(function (s) { return s.name; }); }
+  function setMe(name) {
+    S.me = name; store.set(name); S.mine = null;
   }
 
   function go(view) {
-    if (S.view === view && view !== 'new') return;
     S.view = view;
-    if (view === 'new') S.lastSubmitted = null;
+    if (view === 'new') S.submitted = null;
     renderNav();
     render();
     window.scrollTo(0, 0);
     $('#main').focus({ preventScroll: true });
+    loadView();
+  }
+
+  /** โหลดข้อมูลของหน้าปัจจุบัน */
+  function loadView(force) {
+    var btn = $('#refresh');
+    var job = null;
+    if (S.view === 'mine' && S.me && (force || !S.mine)) job = call('apiMine', S.me).then(function (d) { S.mine = d; });
+    if (S.view === 'today' && (force || !S.today)) job = call('apiToday').then(function (d) { S.today = d; });
+    if (S.view === 'new' && force) job = call('apiInit').then(function (d) { S.init = d; });
+    if (!job) return Promise.resolve();
+    btn.classList.add('spin'); btn.disabled = true;
+    return job.then(render).catch(function (e) { toast(e.message, true); })
+      .then(function () { btn.classList.remove('spin'); btn.disabled = false; });
   }
 
   // ---------------- Nav ----------------
   function renderNav() {
-    var u = S.data.user;
-    var items = [['new', 'plus', 'ยื่นคำขอ'], ['mine', 'list', 'คำขอของฉัน']];
-    if (u.approver) items.push(['approve', 'approve', 'พิจารณา'], ['today', 'users', 'วันนี้']);
+    var items = [['new', 'plus', 'ยื่นคำขอ'], ['mine', 'list', 'คำขอของฉัน'], ['today', 'users', 'วันนี้']];
     $('#nav-list').innerHTML = items.map(function (it) {
-      var badge = it[0] === 'approve' && S.data.pending.length
-        ? '<span class="badge" aria-hidden="true">' + S.data.pending.length + '</span>' : '';
-      var sr = it[0] === 'approve' && S.data.pending.length ? '<span class="sr-only"> (' + S.data.pending.length + ' รายการ)</span>' : '';
       return '<li><button type="button" data-go="' + it[0] + '"' + (S.view === it[0] ? ' aria-current="page"' : '') + '>' +
-        icon(it[1]) + '<span>' + it[2] + sr + '</span>' + badge + '</button></li>';
+        icon(it[1]) + '<span>' + it[2] + '</span></button></li>';
     }).join('');
     $('#nav').hidden = false;
     $('#refresh').hidden = false;
@@ -450,21 +474,19 @@
   // ---------------- Views ----------------
   function render() {
     var main = $('#main');
-    if (S.view === 'new') main.innerHTML = S.lastSubmitted ? viewSuccess() : viewForm();
-    else if (S.view === 'mine') main.innerHTML = viewMine();
-    else if (S.view === 'approve') main.innerHTML = viewApprove();
-    else if (S.view === 'today') main.innerHTML = viewToday();
-    if (S.view === 'new' && !S.lastSubmitted) bindForm();
+    if (S.view === 'new') {
+      main.innerHTML = S.submitted ? viewSuccess() : viewForm();
+      if (!S.submitted && S.init.staff.length) bindForm();
+    } else if (S.view === 'mine') {
+      main.innerHTML = viewMine();
+    } else {
+      main.innerHTML = viewToday();
+    }
+    bindNamePicker();
   }
 
-  function renderSkeleton() {
-    $('#main').innerHTML = '<p class="sr-only">กำลังโหลด…</p>' +
-      '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
-  }
-
-  function renderFatal(msg) {
-    $('#nav').hidden = true;
-    $('#main').innerHTML = emptyState('link', 'ไม่สามารถเปิดหน้านี้ได้', msg, '');
+  function skeleton() {
+    return '<p class="sr-only">กำลังโหลด…</p><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
   }
 
   function emptyState(ic, title, text, actionHtml, ringCls) {
@@ -472,23 +494,45 @@
       '<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>' + (actionHtml || '') + '</div>';
   }
 
+  /** ช่องเลือกชื่อผู้ขอ (ใช้ทั้งในฟอร์มและหน้าคำขอของฉัน) */
+  function namePicker(id, describedBy) {
+    var opts = '<option value="">— เลือกชื่อของคุณ —</option>' + S.init.staff.map(function (s) {
+      return '<option value="' + esc(s.name) + '"' + (s.name === S.me ? ' selected' : '') + '>' +
+        esc(s.name) + (s.position ? ' (' + esc(s.position) + ')' : '') + '</option>';
+    }).join('');
+    return '<label for="' + id + '">ชื่อผู้ขอ <span class="req" aria-hidden="true">*</span></label>' +
+      '<select class="input name-pick" id="' + id + '" autocomplete="off"' + (describedBy ? ' aria-describedby="' + describedBy + '"' : '') + '>' + opts + '</select>';
+  }
+  function bindNamePicker() {
+    $$('.name-pick').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        setMe(sel.value);
+        if (S.view === 'mine') { render(); loadView(); }
+        else setErr('me', 'me-err', '');
+      });
+    });
+  }
+
   // ----- ฟอร์มยื่นคำขอ -----
   function defaultForm() {
-    var d = S.data;
-    var out = roundUp15(d.now);
+    var out = roundUp15(S.init.now);
     if (toMin(out) < toMin('08:00') || toMin(out) > toMin('16:00')) out = '08:30';
-    return { place: '', reason: '', reasonOther: '', dateMode: 'today', date: d.today, timeOut: out, timeBack: fromMin(toMin(out) + 120) };
+    return { place: '', reason: '', reasonOther: '', dateMode: 'today', date: S.init.today, timeOut: out, timeBack: fromMin(toMin(out) + 120) };
   }
 
   function viewForm() {
-    var d = S.data, f = S.form || (S.form = defaultForm());
+    var d = S.init;
+    if (!d.staff.length) return emptyState('users', 'ยังไม่มีรายชื่อบุคลากร', 'กรุณาให้ผู้ดูแลระบบเพิ่มรายชื่อในชีต Users');
+    var f = S.form || (S.form = defaultForm());
     var reasons = d.reasons.concat(['อื่น ๆ']);
     var isOther = f.reason === 'อื่น ๆ';
     return '' +
-      '<div class="user-line"><span class="avatar" aria-hidden="true">' + initial(d.user.name) + '</span>' +
-        '<span><b style="color:var(--fg)">' + esc(d.user.name) + '</b> · ' + esc(d.user.position) + '</span></div>' +
       '<form id="req-form" novalidate>' +
         '<div id="form-error" role="alert"></div>' +
+        '<fieldset class="card"><legend class="section-title">' + icon('user') + 'ผู้ขอ</legend>' +
+          '<div class="field">' + namePicker('me', 'me-err') + errEl('me-err') +
+          '<p class="hint">ระบบจะจำชื่อไว้ในเครื่องนี้</p></div>' +
+        '</fieldset>' +
         '<fieldset class="card"><legend class="section-title">' + icon('pin') + 'ไปที่ไหน</legend>' +
           '<div class="field"><label for="place">สถานที่ <span class="req" aria-hidden="true">*</span></label>' +
           '<input class="input" id="place" name="place" type="text" maxlength="200" autocomplete="off" enterkeyhint="next" ' +
@@ -533,7 +577,7 @@
           '</div>' +
           '<div class="duration" id="duration">' + icon('clock') + '<span>' + esc(durationText(f.timeOut, f.timeBack)) + '</span></div>' +
         '</fieldset>' +
-        '<div class="submit-bar"><button class="btn btn-primary btn-block" type="submit" id="submit">' + icon('send') + 'ส่งคำขอ</button></div>' +
+        '<div class="submit-bar"><button class="btn btn-primary btn-block" type="submit" id="submit">' + icon('send') + 'บันทึกคำขอ</button></div>' +
       '</form>';
   }
 
@@ -544,6 +588,7 @@
 
   function setErr(fieldId, errId, msg) {
     var el = $('#' + errId);
+    if (!el) return;
     el.classList.toggle('show', !!msg);
     $('span', el).textContent = msg || '';
     var input = fieldId && $('#' + fieldId);
@@ -551,7 +596,7 @@
   }
 
   function bindForm() {
-    var form = $('#req-form'), f = S.form, d = S.data;
+    var form = $('#req-form'), f = S.form, d = S.init;
 
     $('#place').addEventListener('input', function (e) { f.place = e.target.value; if (f.place.trim()) setErr('place', 'place-err', ''); });
     $('#place').addEventListener('blur', function () { if (!f.place.trim()) setErr('place', 'place-err', 'กรุณาระบุสถานที่'); });
@@ -616,14 +661,15 @@
   function validateForm() {
     var f = S.form, first = null;
     function check(fieldId, errId, msg) { setErr(fieldId, errId, msg); if (msg && !first) first = fieldId ? $('#' + fieldId) : $('[data-reason]'); }
+    check('me', 'me-err', S.me && staffNames().indexOf(S.me) >= 0 ? '' : 'กรุณาเลือกชื่อของคุณ');
     check('place', 'place-err', f.place.trim() ? '' : 'กรุณาระบุสถานที่');
     var reason = f.reason === 'อื่น ๆ' ? f.reasonOther.trim() : f.reason;
     check(f.reason === 'อื่น ๆ' ? 'reasonOther' : null, 'reason-err', reason ? '' : (f.reason === 'อื่น ๆ' ? 'กรุณาระบุภารกิจ' : 'กรุณาเลือกภารกิจ'));
-    check('date', 'date-err', f.date && f.date >= S.data.today ? '' : 'กรุณาเลือกวันที่ (ไม่ย้อนหลัง)');
+    check('date', 'date-err', f.date && f.date >= S.init.today ? '' : 'กรุณาเลือกวันที่ (ไม่ย้อนหลัง)');
     check('timeOut', 'timeOut-err', f.timeOut ? '' : 'กรุณาระบุ');
     check('timeBack', 'timeBack-err', !f.timeBack ? 'กรุณาระบุ' : (toMin(f.timeBack) <= toMin(f.timeOut) ? 'ต้องหลังเวลาออก' : ''));
     if (first) { first.focus(); return null; }
-    return { place: f.place.trim(), reason: reason, date: f.date, timeOut: f.timeOut, timeBack: f.timeBack };
+    return { name: S.me, place: f.place.trim(), reason: reason, date: f.date, timeOut: f.timeOut, timeBack: f.timeBack };
   }
 
   function submitForm() {
@@ -632,27 +678,40 @@
     if (!payload) return;
     var btn = $('#submit');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>กำลังส่ง…';
-    call('apiSubmit', payload).then(function (res) {
+    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>กำลังบันทึก…';
+    call('apiSubmit', payload).then(function (r) {
       S.form = null;
-      S.lastSubmitted = res.request;
-      setData(res.state);
+      S.submitted = r;
+      S.mine = null; S.today = null;
+      render();
       window.scrollTo(0, 0);
+      $('#share').focus();
     }).catch(function (e) {
       btn.disabled = false;
-      btn.innerHTML = icon('send') + 'ส่งคำขอ';
+      btn.innerHTML = icon('send') + 'บันทึกคำขอ';
       $('#form-error').innerHTML = '<div class="form-error">' + icon('alert') + '<span>' + esc(e.message) + '</span></div>';
       $('#form-error').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   }
 
+  function shareButton(r, id) {
+    return '<a class="btn btn-line btn-block" ' + (id ? 'id="' + id + '" ' : '') + 'href="' + esc(r.shareUrl) + '" target="_top" rel="noopener">' +
+      icon('chat') + 'แจ้งเข้ากลุ่ม LINE</a>';
+  }
+
   function viewSuccess() {
-    var r = S.lastSubmitted;
-    return emptyState('check', 'ส่งคำขอเรียบร้อย', 'รหัสคำขอ ' + r.id + ' · รอผู้บริหารพิจารณา', '', 'success-ring') +
+    var r = S.submitted;
+    return '<div class="page-head"><h2>อีกหนึ่งขั้นตอน</h2></div>' +
+      '<ol class="steps">' +
+        '<li class="done"><span class="dot">' + icon('check') + '</span>บันทึกคำขอ ' + esc(r.id) + ' แล้ว</li>' +
+        '<li class="now" aria-current="step"><span class="dot">2</span>แจ้งเข้ากลุ่ม LINE เพื่อให้ผู้บริหารอนุมัติ</li>' +
+      '</ol>' +
+      shareButton(r, 'share') +
+      '<p class="callout" style="margin-top:12px">เลือกกลุ่ม “' + esc(S.init.groupName) + '” แล้วกดส่ง ' +
+        'บอตจะแสดงการ์ดคำขอพร้อมปุ่มอนุมัติในกลุ่ม</p>' +
       requestCard(r, { hideActions: true }) +
-      '<p class="hint" style="text-align:center;margin:0 0 16px">ติดตามผลได้ที่ “คำขอของฉัน” หรือพิมพ์ “สถานะ” ใน LINE</p>' +
       '<div style="display:grid;gap:8px">' +
-        '<button class="btn btn-primary btn-block" type="button" data-go="mine">' + icon('list') + 'ดูคำขอของฉัน</button>' +
+        '<button class="btn btn-outline btn-block" type="button" data-go="mine">' + icon('list') + 'ดูคำขอของฉัน</button>' +
         '<button class="btn btn-outline btn-block" type="button" data-go="new">' + icon('plus') + 'ยื่นคำขอใหม่</button>' +
       '</div>';
   }
@@ -662,20 +721,17 @@
     opts = opts || {};
     var cls = STATUS_CLASS[r.status] || 'pending';
     var label = r.status;
-    if (r.status === 'อนุมัติ' && r.returnedAt) label = 'กลับแล้ว ' + r.returnedAt;
-    else if (r.status === 'อนุมัติ' && r.canReturn) { label = 'อนุมัติ · อยู่นอกโรงเรียน'; }
+    if (r.status === 'อนุมัติ' && r.returnedAt) label = 'กลับแล้ว ' + r.returnedAt + ' น.';
+    else if (r.status === 'อนุมัติ' && r.canReturn) label = 'อนุมัติ · อยู่นอกโรงเรียน';
     var actions = '';
-    if (opts.approve) {
-      actions = '<div class="req-actions">' +
-        '<button class="btn btn-danger-outline" type="button" data-act="reject" data-id="' + esc(r.id) + '">' + icon('x') + 'ไม่อนุมัติ</button>' +
-        '<button class="btn btn-success" type="button" data-act="approve" data-id="' + esc(r.id) + '">' + icon('check') + 'อนุมัติ</button></div>';
-    } else if (!opts.hideActions && (r.canCancel || r.canReturn)) {
-      actions = '<div class="req-actions">' +
-        (r.canCancel ? '<button class="btn btn-outline" type="button" data-act="cancel" data-id="' + esc(r.id) + '">' + icon('x') + 'ยกเลิกคำขอ</button>' : '') +
+    if (!opts.hideActions && (r.canCancel || r.canReturn)) {
+      actions = '<div class="req-actions" style="flex-wrap:wrap">' +
         (r.canReturn ? '<button class="btn btn-primary" type="button" data-act="return" data-id="' + esc(r.id) + '">' + icon('home') + 'แจ้งกลับถึงโรงเรียน</button>' : '') +
+        (r.canCancel ? '<button class="btn btn-outline" type="button" data-act="cancel" data-id="' + esc(r.id) + '">' + icon('x') + 'ยกเลิก</button>' +
+          '<a class="btn btn-outline" href="' + esc(r.shareUrl) + '" target="_top" rel="noopener">' + icon('chat') + 'แจ้งกลุ่มอีกครั้ง</a>' : '') +
         '</div>';
     }
-    var who = opts.approve || opts.showName
+    var who = opts.showName
       ? '<div class="who"><span class="avatar" aria-hidden="true">' + initial(r.name) + '</span><div><b>' + esc(r.name) + '</b><small>' + esc(r.position) + '</small></div></div>'
       : '';
     return '<article class="card" data-card="' + esc(r.id) + '">' + who +
@@ -688,26 +744,22 @@
   }
 
   function viewMine() {
-    var list = S.data.mine;
-    var head = '<div class="page-head"><h2>คำขอของฉัน</h2><span class="meta">' + list.length + ' รายการล่าสุด</span></div>';
-    if (!list.length) return head + emptyState('inbox', 'ยังไม่มีคำขอ', 'เมื่อยื่นคำขอแล้ว รายการจะแสดงที่นี่',
+    var head = '<div class="page-head"><h2>คำขอของฉัน</h2>' + (S.mine ? '<span class="meta">' + S.mine.length + ' รายการล่าสุด</span>' : '') + '</div>' +
+      '<div class="card who-pick"><div class="field">' + namePicker('me-mine') + '</div></div>';
+    if (!S.me) return head + emptyState('user', 'เลือกชื่อของคุณ', 'เพื่อดูสถานะคำขอที่เคยยื่นไว้');
+    if (!S.mine) return head + skeleton();
+    if (!S.mine.length) return head + emptyState('inbox', 'ยังไม่มีคำขอ', 'เมื่อยื่นคำขอแล้ว รายการจะแสดงที่นี่',
       '<button class="btn btn-primary" type="button" data-go="new">' + icon('plus') + 'ยื่นคำขอ</button>');
-    return head + list.map(function (r) { return requestCard(r); }).join('');
-  }
-
-  function viewApprove() {
-    var list = S.data.pending;
-    var head = '<div class="page-head"><h2>รอพิจารณา</h2><span class="meta">' + list.length + ' รายการ</span></div>';
-    if (!list.length) return head + emptyState('approve', 'พิจารณาครบแล้ว', 'ไม่มีคำขอที่รออนุมัติในขณะนี้', '', 'success-ring');
-    return head + list.map(function (r) { return requestCard(r, { approve: true }); }).join('');
+    return head + S.mine.map(function (r) { return requestCard(r); }).join('');
   }
 
   function viewToday() {
-    var list = S.data.todayList;
+    var head = '<div class="page-head"><h2>วันนี้</h2><span class="meta">' + esc(thaiFull(S.init.today)) + '</span></div>';
+    if (!S.today) return head + skeleton();
+    var list = S.today;
     var out = list.filter(function (r) { return r.status === 'อนุมัติ' && !r.returnedAt; }).length;
     var back = list.filter(function (r) { return r.returnedAt; }).length;
-    var head = '<div class="page-head"><h2>วันนี้</h2><span class="meta">' + esc(thaiFull(S.data.today)) + '</span></div>' +
-      '<div class="stats">' +
+    head += '<div class="stats">' +
         '<div class="stat"><b>' + list.length + '</b><span>คำขอทั้งหมด</span></div>' +
         '<div class="stat alert"><b>' + out + '</b><span>อยู่นอกโรงเรียน</span></div>' +
         '<div class="stat"><b>' + back + '</b><span>กลับแล้ว</span></div>' +
@@ -717,37 +769,24 @@
   }
 
   // ---------------- Actions ----------------
-  function setBusy(btn, text) {
-    var card = btn.closest('.card');
-    $$('button', card).forEach(function (b) { b.disabled = true; });
-    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>' + text;
-    return card;
-  }
-
-  function afterAction(card, promise, okMsg) {
-    return promise.then(function (res) {
-      card.classList.add('leaving');
-      setTimeout(function () { setData(res.state); toast(okMsg); }, 200);
-    }).catch(function (e) {
-      toast(e.message, true);
-      load(true);
-    });
-  }
-
   function onAction(btn) {
     var id = btn.dataset.id, act = btn.dataset.act;
-    if (act === 'approve') {
-      afterAction(setBusy(btn, 'กำลังบันทึก…'), call('apiDecide', id, true), 'อนุมัติ ' + id + ' แล้ว');
-    } else if (act === 'reject') {
-      confirmDialog('ไม่อนุมัติคำขอนี้?', 'คำขอ ' + id + ' จะถูกบันทึกว่า “ไม่อนุมัติ”', 'ไม่อนุมัติ').then(function (ok) {
-        if (ok) afterAction(setBusy(btn, 'กำลังบันทึก…'), call('apiDecide', id, false), 'บันทึกไม่อนุมัติ ' + id + ' แล้ว');
-      });
-    } else if (act === 'cancel') {
+    var card = btn.closest('.card');
+    function run(fn, busyText, okMsg) {
+      $$('button', card).forEach(function (b) { b.disabled = true; });
+      btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>' + busyText;
+      call(fn, S.me, id).then(function () {
+        toast(okMsg);
+        S.today = null;
+        return loadView(true);
+      }).catch(function (e) { toast(e.message, true); render(); });
+    }
+    if (act === 'cancel') {
       confirmDialog('ยกเลิกคำขอนี้?', 'คำขอ ' + id + ' จะถูกยกเลิกและไม่สามารถกู้คืนได้', 'ยกเลิกคำขอ').then(function (ok) {
-        if (ok) afterAction(setBusy(btn, 'กำลังยกเลิก…'), call('apiCancel', id), 'ยกเลิกคำขอแล้ว');
+        if (ok) run('apiCancel', 'กำลังยกเลิก…', 'ยกเลิกคำขอแล้ว');
       });
     } else if (act === 'return') {
-      afterAction(setBusy(btn, 'กำลังบันทึก…'), call('apiReturn', id), 'บันทึกเวลากลับถึงโรงเรียนแล้ว');
+      run('apiReturn', 'กำลังบันทึก…', 'บันทึกเวลากลับถึงโรงเรียนแล้ว');
     }
   }
 
@@ -761,12 +800,17 @@
   // ---------------- Start ----------------
   $('#school').textContent = BOOT.school;
   $('#refresh').innerHTML = icon('refresh');
-  $('#refresh').addEventListener('click', function () { load(true).then(function () { if (S.data) toast('อัปเดตข้อมูลแล้ว'); }); });
-  if (!BOOT.token) {
-    renderFatal('ลิงก์หมดอายุหรือไม่ถูกต้อง กรุณาเปิดจากปุ่มในแชต LINE (พิมพ์ “เมนู” เพื่อรับลิงก์ใหม่)');
-  } else {
-    load();
-  }
+  $('#refresh').addEventListener('click', function () { loadView(true).then(function () { toast('อัปเดตข้อมูลแล้ว'); }); });
+  $('#main').innerHTML = skeleton();
+  call('apiInit').then(function (d) {
+    S.init = d;
+    if (S.me && staffNames().indexOf(S.me) < 0) setMe('');
+    renderNav();
+    render();
+  }).catch(function (e) {
+    $('#main').innerHTML = emptyState('alert', 'ไม่สามารถโหลดข้อมูลได้', e.message,
+      '<button class="btn btn-primary" type="button" onclick="location.reload()">' + icon('refresh') + 'ลองใหม่</button>');
+  });
 </script>
 </body>
 </html>

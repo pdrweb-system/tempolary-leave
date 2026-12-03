@@ -26,28 +26,12 @@ function reply_(replyToken, messages) {
   }
 }
 
-// ---------- Actions / Quick reply ----------
-
-function msgAction_(label, text) {
-  return { type: 'message', label: label.slice(0, 20), text: text || label };
-}
+// ---------- Actions ----------
 
 function pbAction_(label, data, displayText) {
   const a = { type: 'postback', label: label.slice(0, 20), data: data };
   if (displayText) a.displayText = displayText;
   return a;
-}
-
-function dtAction_(label, data, mode, extra) {
-  return Object.assign({ type: 'datetimepicker', label: label.slice(0, 20), data: data, mode: mode }, extra || {});
-}
-
-function withQuickReply_(message, actions) {
-  const m = typeof message === 'string' ? { type: 'text', text: message } : message;
-  m.quickReply = {
-    items: actions.slice(0, 13).map(function (a) { return { type: 'action', action: a }; }),
-  };
-  return m;
 }
 
 function buildData_(obj) {
@@ -179,22 +163,8 @@ function uriAction_(label, uri) {
   return { type: 'uri', label: label.slice(0, 40), uri: uri };
 }
 
-/** การ์ดเมนูหลัก: ปุ่มเปิดเว็บแอปบนมือถือ */
-function menuBubble_(user, pendingCount) {
-  const buttons = [
-    { type: 'button', style: 'primary', color: UI.BLUE, height: 'md', action: uriAction_('ยื่นคำขอออกนอกสถานที่', appLink_(user.userId, 'new')) },
-    { type: 'button', style: 'secondary', height: 'md', action: uriAction_('คำขอของฉัน', appLink_(user.userId, 'mine')) },
-  ];
-  if (isApprover_(user)) {
-    buttons.push({
-      type: 'button', style: 'primary', color: UI.NAVY, height: 'md',
-      action: uriAction_('พิจารณาคำขอ' + (pendingCount ? ' (' + pendingCount + ')' : ''), appLink_(user.userId, 'approve')),
-    });
-  }
-  buttons.push({
-    type: 'button', style: 'link', height: 'sm',
-    action: pbAction_('กรอกคำขอทีละขั้นในแชต', 'a=startWiz', 'ขอออก (ในแชต)'),
-  });
+/** การ์ดแนะนำระบบพร้อมปุ่มเปิดหน้าเว็บ */
+function linkBubble_() {
   return {
     type: 'bubble',
     size: 'mega',
@@ -214,20 +184,26 @@ function menuBubble_(user, pendingCount) {
       paddingAll: '18px',
       spacing: 'sm',
       contents: [
-        { type: 'text', text: 'สวัสดี ' + user.name, weight: 'bold', color: UI.TEXT, wrap: true },
-        { type: 'text', text: 'แตะปุ่มด้านล่างเพื่อเปิดแบบฟอร์มบนมือถือ (ลิงก์ใช้ได้ ' + CONFIG.LINK_TTL_DAYS + ' วัน)', size: 'sm', color: UI.MUTED, wrap: true },
+        { type: 'text', text: '1. กดปุ่มด้านล่างเพื่อยื่นคำขอ', size: 'sm', color: UI.TEXT, wrap: true },
+        { type: 'text', text: '2. เมื่อส่งแล้ว กด "แจ้งเข้ากลุ่ม LINE"', size: 'sm', color: UI.TEXT, wrap: true },
+        { type: 'text', text: '3. ผู้บริหารกดอนุมัติจากการ์ดในกลุ่ม', size: 'sm', color: UI.TEXT, wrap: true },
       ],
     },
-    footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '12px', contents: buttons },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      paddingAll: '12px',
+      contents: [{ type: 'button', style: 'primary', color: UI.BLUE, action: uriAction_('ยื่นคำขอออกนอกสถานที่', webAppUrl_()) }],
+    },
   };
+}
+
+function webAppUrl_() {
+  return getProp_('WEBAPP_URL') || ScriptApp.getService().getUrl();
 }
 
 function flex_(altText, contents) {
   return { type: 'flex', altText: altText.slice(0, 400), contents: contents };
-}
-
-function carousel_(bubbles) {
-  return { type: 'carousel', contents: bubbles.slice(0, 12) };
 }
 
 // ---------- วันที่/เวลา ----------

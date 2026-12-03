@@ -1,18 +1,16 @@
 /**
  * จุดเข้าของระบบ
- * - doGet  : เว็บแอปสำหรับมือถือ (เปิดจากปุ่มใน LINE ซึ่งแนบลิงก์ที่มีลายเซ็น)
- * - doPost : Webhook ของ LINE — ตอบกลับด้วย Reply API เท่านั้น จึงไม่เสียโควตาข้อความ
+ * - doGet  : หน้าเว็บยื่นคำขอ (ลิงก์เดียวใช้ได้ทุกคน)
+ * - doPost : Webhook ของ LINE — บอตตอบด้วย Reply API เท่านั้น (ไม่เสียโควตาข้อความ)
+ *
+ * ขั้นตอน: ยื่นคำขอบนหน้าเว็บ → หน้าเว็บเปิด LINE ให้ส่งรหัสคำขอเข้ากลุ่ม
+ *        → บอตในกลุ่มเห็นรหัส แล้วตอบเป็น Flex พร้อมปุ่มอนุมัติ/ไม่อนุมัติ
+ *        → ผู้อนุมัติกดปุ่ม บอตตอบ Flex ผลการพิจารณาในกลุ่ม
  */
 
-function doGet(e) {
-  const p = (e && e.parameter) || {};
-  const token = verifyToken_(p.t) ? p.t : '';
+function doGet() {
   const tpl = HtmlService.createTemplateFromFile('App');
-  tpl.boot = JSON.stringify({
-    token: token,
-    view: VIEWS_.indexOf(p.v) >= 0 ? p.v : 'new',
-    school: CONFIG.SCHOOL_NAME,
-  }).replace(/</g, '\\u003c');
+  tpl.boot = JSON.stringify({ school: CONFIG.SCHOOL_NAME }).replace(/</g, '\\u003c');
   return tpl.evaluate()
     .setTitle('ขอออกนอกสถานที่ | ' + CONFIG.SCHOOL_NAME)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
@@ -36,7 +34,7 @@ function doPost(e) {
         handleEvent_(ev);
       } catch (err) {
         if (!err || !err.userFacing) console.error(err && err.stack ? err.stack : err);
-        reply_(ev.replyToken, (err && err.userFacing ? 'ทำรายการไม่สำเร็จ: ' : '') + (err && err.userFacing ? err.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่'));
+        reply_(ev.replyToken, err && err.userFacing ? err.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่');
       }
     });
   });
@@ -49,187 +47,76 @@ function ok_() {
 
 function handleEvent_(ev) {
   if (!ev.replyToken || (ev.deliveryContext && ev.deliveryContext.isRedelivery)) return;
-  const userId = ev.source && ev.source.userId;
+  const inChat = ev.source && ev.source.type === 'user';
 
-  if (ev.type === 'follow') {
-    reply_(ev.replyToken, welcomeText_());
-    return;
+  if (ev.type === 'join' || ev.type === 'follow') {
+    return reply_(ev.replyToken, flex_('ระบบขอออกนอกสถานที่', linkBubble_()));
   }
-  if (!userId) return;
+  if (ev.type === 'postback') return handlePostback_(ev);
+  if (ev.type !== 'message' || ev.message.type !== 'text') return;
 
-  if (ev.type === 'message' && ev.message.type === 'text') {
-    handleText_(ev, userId, ev.message.text.trim());
-  } else if (ev.type === 'postback') {
-    handlePostback_(ev, userId, parseData_(ev.postback.data), ev.postback.params || {});
-  }
-}
-
-// ======================= ข้อความ (text) =======================
-
-function handleText_(ev, userId, text) {
+  const text = ev.message.text.trim();
   const token = ev.replyToken;
-  const cmd = text.replace(/\s+/g, ' ');
 
-  // ลงทะเบียน ชื่อ-สกุล | ตำแหน่ง
-  const reg = /^ลงทะเบียน\s*(.*)$/.exec(cmd);
-  if (reg) return register_(token, userId, reg[1]);
-  if (/^(ไอดี|myid)$/i.test(cmd)) return reply_(token, 'LINE userId ของคุณ:\n' + userId);
-
-  const user = findUser_(userId);
-  if (!user) {
-    if (ev.source.type !== 'user' && !/^(เมนู|ขอออก)/.test(cmd)) return;
-    return reply_(token, notRegisteredText_());
+  // 1) ข้อความที่มีรหัสคำขอ → แสดง Flex ของคำขอนั้น
+  const m = REQ_ID_RE.exec(text);
+  if (m) {
+    const r = findRequest_(m[0]);
+    if (!r) return inChat ? reply_(token, 'ไม่พบคำขอ ' + m[0]) : null;
+    return reply_(token, requestFlex_(r));
   }
 
-  if (/^(เมนู|menu|help|วิธีใช้|ช่วยเหลือ)$/i.test(cmd)) return reply_(token, menuMessage_(user));
+  // 2) ผูกบัญชี LINE ของผู้อนุมัติ (ทำครั้งเดียว)
+  const link = /^ผูกบัญชี\s+(.+)$/.exec(text);
+  if (link) return linkApprover_(token, ev.source.userId, link[1].trim());
 
-  if (/^ยกเลิก$/.test(cmd)) {
-    if (getSession_(userId)) {
-      clearSession_(userId);
-      return reply_(token, 'ยกเลิกการกรอกคำขอแล้ว');
-    }
-    return reply_(token, 'ไม่มีรายการที่กำลังกรอกอยู่\n(ถ้าต้องการยกเลิกคำขอที่ส่งแล้ว พิมพ์ "สถานะ")');
+  if (/^(ไอดี|myid)$/i.test(text)) return reply_(token, 'LINE userId ของคุณ:\n' + (ev.source.userId || '-'));
+
+  // 3) ขอลิงก์หน้าเว็บ (ในกลุ่มตอบเฉพาะคำสั่ง เพื่อไม่รบกวนการสนทนา)
+  if (/^(เมนู|ลิงก์|ลิงค์|ฟอร์ม|ขอออก|ยื่นคำขอ)$/.test(text) || inChat) {
+    return reply_(token, flex_('ระบบขอออกนอกสถานที่', linkBubble_()));
   }
-  if (/^(ขอออก|ขออนุญาต|ขอออกนอกสถานที่|ออกนอกสถานที่)$/.test(cmd)) return reply_(token, menuMessage_(user));
-  if (/^(ขอออกในแชต|กรอกในแชต)$/.test(cmd)) return startWizard_(token, userId);
-  if (/^(สถานะ|ประวัติ|คำขอของฉัน)$/.test(cmd)) return replyMyRequests_(token, user);
-  if (/^(กลับแล้ว|กลับถึงโรงเรียน|ถึงโรงเรียนแล้ว)$/.test(cmd)) return replyReturned_(token, svcReturn_(user, null));
-  if (/^(รออนุมัติ|อนุมัติ)$/.test(cmd)) return replyPending_(token, user);
-  if (/^(วันนี้|ใครออกบ้าง|สรุปวันนี้)$/.test(cmd)) return replyToday_(token, user);
-
-  // กำลังกรอกคำขอในแชต -> ถือว่าเป็นคำตอบของขั้นตอนปัจจุบัน
-  const sess = getSession_(userId);
-  if (sess) return wizardText_(token, user, sess, text);
-
-  // ในกลุ่ม ไม่ตอบข้อความทั่วไปเพื่อไม่ให้รบกวน
-  if (ev.source.type !== 'user') return;
-  reply_(token, menuMessage_(user));
 }
 
-function register_(token, userId, arg) {
-  const parts = arg.split('|').map(function (s) { return s.trim(); });
-  const name = parts[0];
-  const position = parts[1] || 'ครู';
-  if (!name || name.length < 3) return reply_(token, notRegisteredText_());
-  const existed = !!findUser_(userId);
-  const user = withLock_(function () { return saveUser_(userId, name, position); });
-  reply_(token, [
-    (existed ? 'แก้ไขข้อมูลเรียบร้อย' : 'ลงทะเบียนเรียบร้อย') + '\nชื่อ: ' + user.name + '\nตำแหน่ง: ' + user.position,
-    menuMessage_(user),
-  ]);
-}
-
-// ======================= Postback =======================
-
-function handlePostback_(ev, userId, data, params) {
+function handlePostback_(ev) {
   const token = ev.replyToken;
-  const user = findUser_(userId);
-  if (!user) return reply_(token, notRegisteredText_());
+  const data = parseData_(ev.postback.data);
+  if (data.a !== 'approve' && data.a !== 'reject') return;
 
-  switch (data.a) {
-    case 'startWiz':
-      return startWizard_(token, userId);
-    case 'wiz':
-      return wizardPostback_(token, user, data, params);
-    case 'confirm':
-      return confirmWizard_(token, user);
-    case 'cancelWiz':
-      clearSession_(userId);
-      return reply_(token, 'ยกเลิกการกรอกคำขอแล้ว');
-    case 'approve':
-    case 'reject': {
-      const approve = data.a === 'approve';
-      const r = svcDecide_(user, data.id, approve);
-      return reply_(token, withQuickReply_(
-        flex_((approve ? 'อนุมัติ ' : 'ไม่อนุมัติ ') + r.id, requestBubble_(r)),
-        [msgAction_('รออนุมัติ', 'รออนุมัติ'), msgAction_('สรุปวันนี้', 'วันนี้')]
-      ));
-    }
-    case 'cancelReq':
-      svcCancel_(user, data.id);
-      return reply_(token, 'ยกเลิกคำขอ ' + data.id + ' แล้ว');
-    case 'return':
-      return replyReturned_(token, svcReturn_(user, data.id));
-    default:
-      return reply_(token, 'ไม่รู้จักคำสั่งนี้');
+  const approver = findApproverByLine_(ev.source.userId);
+  if (!isApprover_(approver)) {
+    return reply_(token, 'เฉพาะผู้มีสิทธิ์อนุมัติเท่านั้น\nหากเป็นผู้อนุมัติ พิมพ์: ผูกบัญชี ชื่อ-สกุล (ตามรายชื่อในระบบ)');
   }
+  const r = svcDecide_(approver, data.id, data.a === 'approve');
+  reply_(token, requestFlex_(r));
 }
 
-// ======================= การตอบกลับ =======================
-
-function menuMessage_(user) {
-  const pending = isApprover_(user) ? svcPending_(user).length : 0;
-  const actions = [msgAction_('สถานะ', 'สถานะ'), msgAction_('กลับแล้ว', 'กลับแล้ว')];
-  if (isApprover_(user)) actions.push(msgAction_('รออนุมัติ', 'รออนุมัติ'), msgAction_('สรุปวันนี้', 'วันนี้'));
-  return withQuickReply_(flex_('เมนูระบบขอออกนอกสถานที่', menuBubble_(user, pending)), actions);
-}
-
-function replyReturned_(token, r) {
-  reply_(token, 'บันทึกการกลับถึงโรงเรียนแล้ว\n' + r.id + ' เวลา ' + nowTime_() + ' น.');
-}
-
-function replyMyRequests_(token, user) {
-  const mine = svcMyRequests_(user, 5);
-  if (!mine.length) return reply_(token, ['ยังไม่มีคำขอ', menuMessage_(user)]);
-  const bubbles = mine.map(function (r) {
-    const buttons = [];
-    if (r.status === STATUS.PENDING) {
-      buttons.push({
-        style: 'secondary',
-        action: pbAction_('ยกเลิกคำขอ', buildData_({ a: 'cancelReq', id: r.id }), 'ยกเลิกคำขอ ' + r.id),
-      });
-    }
-    if (canReturn_(r)) {
-      buttons.push({
-        style: 'primary',
-        color: UI.BLUE,
-        action: pbAction_('แจ้งกลับถึงโรงเรียน', buildData_({ a: 'return', id: r.id }), 'กลับถึงโรงเรียนแล้ว'),
-      });
-    }
-    return requestBubble_(r, { buttons: buttons });
+function linkApprover_(token, userId, name) {
+  if (!userId) return reply_(token, 'ไม่สามารถอ่าน LINE userId ได้ กรุณาพิมพ์ในแชตส่วนตัวกับบอต');
+  withLock_(function () {
+    const staff = findStaff_(name);
+    if (!staff) fail_('ไม่พบชื่อ "' + name + '" ในรายชื่อบุคลากร');
+    if (!isApprover_(staff)) fail_('ชื่อนี้ยังไม่ได้รับสิทธิ์ผู้อนุมัติ กรุณาให้ผู้ดูแลตั้งสิทธิ์ในชีต Users ก่อน');
+    if (staff.userId && staff.userId !== userId) fail_('ชื่อนี้ผูกกับบัญชี LINE อื่นแล้ว กรุณาติดต่อผู้ดูแลระบบ');
+    const old = findApproverByLine_(userId);
+    if (old && old.name !== staff.name) fail_('บัญชี LINE นี้ผูกกับ "' + old.name + '" แล้ว');
+    updateRow_(CONFIG.SHEETS.USERS, USER_COLS, staff._row, { userId: userId });
   });
-  reply_(token, flex_('คำขอล่าสุดของคุณ', carousel_(bubbles)));
+  reply_(token, 'ผูกบัญชีเรียบร้อย\n' + name + ' สามารถกดอนุมัติคำขอในกลุ่มได้แล้ว');
 }
 
-function replyPending_(token, user) {
-  const pending = svcPending_(user);
-  if (!pending.length) return reply_(token, 'ไม่มีคำขอที่รออนุมัติ');
-  const shown = pending.slice(0, CONFIG.MAX_LIST);
-  const bubbles = shown.map(function (r) {
-    return requestBubble_(r, {
-      buttons: [
-        { style: 'secondary', action: pbAction_('ไม่อนุมัติ', buildData_({ a: 'reject', id: r.id }), 'ไม่อนุมัติ ' + r.id) },
-        { style: 'primary', color: UI.GREEN, action: pbAction_('อนุมัติ', buildData_({ a: 'approve', id: r.id }), 'อนุมัติ ' + r.id) },
-      ],
-    });
-  });
-  const msgs = [flex_('มีคำขอรออนุมัติ ' + pending.length + ' รายการ', carousel_(bubbles))];
-  if (pending.length > shown.length) {
-    msgs.push('แสดง ' + shown.length + ' จาก ' + pending.length + ' รายการ ดูทั้งหมดได้ที่หน้าพิจารณาคำขอ:\n' + appLink_(user.userId, 'approve'));
-  }
-  reply_(token, msgs);
-}
-
-function replyToday_(token, user) {
-  const list = svcToday_(user);
-  const today = today_();
-  if (!list.length) return reply_(token, 'สรุปวันที่ ' + thaiDate_(today) + '\nไม่มีบุคลากรขอออกนอกสถานที่');
-  const out = list.filter(function (r) { return r.status === STATUS.APPROVED && !r.returnedAt; }).length;
-  const lines = list.map(function (r, i) {
-    let st;
-    if (r.status === STATUS.PENDING) st = 'รออนุมัติ';
-    else if (r.returnedAt) st = 'กลับแล้ว ' + r.returnedAt.slice(11) + ' น.';
-    else st = 'อยู่นอกโรงเรียน';
-    return (i + 1) + '. ' + r.name + ' — ' + st + '\n   ' + r.timeOut + '–' + r.timeBack + ' น. · ' + r.place;
-  });
-  reply_(token, 'สรุปการออกนอกสถานที่ ' + thaiDate_(today) +
-    '\nทั้งหมด ' + list.length + ' รายการ · ยังไม่กลับ ' + out + ' คน\n\n' + lines.join('\n'));
-}
-
-function welcomeText_() {
-  return 'สวัสดีครับ ระบบบันทึกการขอออกนอกสถานที่ ' + CONFIG.SCHOOL_NAME + '\n\n' + notRegisteredText_();
-}
-
-function notRegisteredText_() {
-  return 'เริ่มใช้งานโดยลงทะเบียน พิมพ์:\nลงทะเบียน ชื่อ นามสกุล | ตำแหน่ง\n\nตัวอย่าง\nลงทะเบียน สมชาย ใจดี | ครู';
+/** Flex ของคำขอ: ถ้ารออนุมัติมีปุ่มอนุมัติ/ไม่อนุมัติ */
+function requestFlex_(r) {
+  const buttons = r.status === STATUS.PENDING
+    ? [
+      { style: 'secondary', action: pbAction_('ไม่อนุมัติ', buildData_({ a: 'reject', id: r.id }), 'ไม่อนุมัติ ' + r.id) },
+      { style: 'primary', color: UI.GREEN, action: pbAction_('อนุมัติ', buildData_({ a: 'approve', id: r.id }), 'อนุมัติ ' + r.id) },
+    ]
+    : [];
+  const titles = {};
+  titles[STATUS.PENDING] = 'ขออนุญาตออกนอกสถานที่';
+  titles[STATUS.APPROVED] = 'อนุมัติแล้ว';
+  titles[STATUS.REJECTED] = 'ไม่อนุมัติ';
+  titles[STATUS.CANCELLED] = 'ผู้ขอยกเลิกคำขอ';
+  return flex_(titles[r.status] + ': ' + r.name + ' ' + r.id, requestBubble_(r, { title: titles[r.status], buttons: buttons }));
 }

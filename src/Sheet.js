@@ -61,24 +61,21 @@ function updateRow_(name, cols, rowNum, fields) {
   });
 }
 
-// ---------- Users ----------
+// ---------- Users (รายชื่อบุคลากร) ----------
 
-function findUser_(userId) {
-  if (!userId) return null;
-  return readRows_(CONFIG.SHEETS.USERS, USER_COLS).filter(function (u) {
-    return u.userId === userId;
-  })[0] || null;
+function allStaff_() {
+  return readRows_(CONFIG.SHEETS.USERS, USER_COLS).filter(function (u) { return u.name; });
 }
 
-function saveUser_(userId, name, position) {
-  const existing = findUser_(userId);
-  if (existing) {
-    updateRow_(CONFIG.SHEETS.USERS, USER_COLS, existing._row, { name: name, position: position });
-    return Object.assign(existing, { name: name, position: position });
-  }
-  const user = { userId: userId, name: name, position: position, role: ROLE.TEACHER, createdAt: new Date() };
-  appendRow_(CONFIG.SHEETS.USERS, USER_COLS, user);
-  return user;
+function findStaff_(name) {
+  const n = String(name || '').trim();
+  return allStaff_().filter(function (u) { return u.name === n; })[0] || null;
+}
+
+/** ผู้อนุมัติที่ผูก LINE userId ไว้ */
+function findApproverByLine_(userId) {
+  if (!userId) return null;
+  return allStaff_().filter(function (u) { return u.userId === userId; })[0] || null;
 }
 
 function isApprover_(user) {
@@ -108,7 +105,6 @@ function createRequest_(user, data) {
   const req = {
     id: newRequestId_(),
     createdAt: new Date(),
-    userId: user.userId,
     name: user.name,
     position: user.position,
     date: data.date,
