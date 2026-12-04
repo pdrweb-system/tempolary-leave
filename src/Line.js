@@ -21,9 +21,12 @@ function reply_(replyToken, messages) {
     payload: JSON.stringify({ replyToken: replyToken, messages: list }),
     muteHttpExceptions: true,
   });
-  if (res.getResponseCode() !== 200) {
-    console.error('LINE reply error ' + res.getResponseCode() + ': ' + res.getContentText());
-  }
+  const code = res.getResponseCode();
+  const info = { at: nowText_(), code: code, body: res.getContentText().slice(0, 1500) };
+  if (code !== 200) console.error('LINE reply error ' + code + ': ' + info.body);
+  try {
+    PropertiesService.getScriptProperties().setProperty('DIAG_LAST_REPLY', JSON.stringify(info));
+  } catch (e) { /* ignore */ }
 }
 
 // ---------- Actions ----------

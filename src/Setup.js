@@ -5,6 +5,7 @@ function onOpen() {
     .createMenu('ระบบออกนอกสถานที่')
     .addItem('ติดตั้ง/ซ่อมแซมชีต', 'setup')
     .addItem('สร้างรหัสเข้าใช้งานให้คนที่ยังไม่มี', 'generateCodes')
+    .addItem('ตรวจสอบการเชื่อมต่อ LINE', 'diagnose')
     .addToUi();
 }
 
