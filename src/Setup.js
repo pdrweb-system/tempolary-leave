@@ -4,6 +4,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('ระบบออกนอกสถานที่')
     .addItem('ติดตั้ง/ซ่อมแซมชีต', 'setup')
+    .addItem('สร้างรหัสเข้าใช้งานให้คนที่ยังไม่มี', 'generateCodes')
     .addToUi();
 }
 
@@ -22,6 +23,8 @@ function setup() {
   users.setColumnWidth(USER_COLS.position + 1, 160);
   users.setColumnWidth(USER_COLS.userId + 1, 300);
   users.getRange(2, USER_COLS.userId + 1, users.getMaxRows() - 1, 1).setNumberFormat('@');
+  users.getRange(2, USER_COLS.code + 1, users.getMaxRows() - 1, 1).setNumberFormat('@');
+  users.setColumnWidth(USER_COLS.code + 1, 140);
 
   const reqs = ensureSheet_(ss, CONFIG.SHEETS.REQUESTS, REQ_HEADERS);
   const rows = reqs.getMaxRows() - 1;
@@ -74,4 +77,31 @@ function testLineToken() {
     muteHttpExceptions: true,
   });
   console.log(res.getResponseCode() + ' ' + res.getContentText());
+}
+
+/**
+ * สร้างรหัสเข้าใช้งานแบบสุ่ม 6 หลัก (ไม่ซ้ำกัน) ให้บุคลากรที่ยังไม่มีรหัส
+ * รันจากเมนู "ระบบออกนอกสถานที่" ในชีต แล้วแจ้งรหัสให้ครูแต่ละคนเป็นการส่วนตัว
+ */
+function generateCodes() {
+  const created = withLock_(function () {
+    const staff = allStaff_();
+    const used = {};
+    staff.forEach(function (u) { if (u.code) used[u.code] = true; });
+    let n = 0;
+    staff.forEach(function (u) {
+      if (u.code) return;
+      let code;
+      do {
+        code = String(100000 + Math.floor(Math.random() * 900000));
+      } while (used[code]);
+      used[code] = true;
+      updateRow_(CONFIG.SHEETS.USERS, USER_COLS, u._row, { code: code });
+      n++;
+    });
+    return n;
+  });
+  const msg = 'สร้างรหัสใหม่ ' + created + ' คน (ดูในคอลัมน์ "รหัสเข้าใช้งาน" ของชีต Users)';
+  console.log(msg);
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* รันจาก editor */ }
 }

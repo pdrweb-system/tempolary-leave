@@ -5,6 +5,7 @@
 
 function handleApi_(name, args) {
   const routes = {
+    apiLogin: apiLogin,
     apiInit: apiInit,
     apiSubmit: apiSubmit,
     apiMine: apiMine,
@@ -22,8 +23,15 @@ function api_(fn) {
     return { ok: true, data: fn() };
   } catch (e) {
     if (!e || !e.userFacing) console.error(e && e.stack ? e.stack : e);
-    return { ok: false, error: e && e.userFacing ? e.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่อีกครั้ง' };
+    const res = { ok: false, error: e && e.userFacing ? e.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่อีกครั้ง' };
+    if (e && e.auth) res.auth = true;
+    return res;
   }
+}
+
+/** ทำงานในนามครูที่เข้าสู่ระบบ (จาก token) */
+function authed_(token, fn) {
+  return api_(function () { return fn(sessionStaff_(token)); });
 }
 
 /** แปลงคำขอเป็นข้อมูลที่ส่งให้หน้าเว็บ (ไม่มี Date) */
@@ -46,36 +54,50 @@ function pub_(r) {
   };
 }
 
-function apiInit() {
+/** ข้อมูลตั้งต้นของหน้าเว็บ — มีเฉพาะข้อมูลของครูที่เข้าสู่ระบบ */
+function state_(staff) {
+  return {
+    school: CONFIG.SCHOOL_NAME,
+    me: { name: staff.name, position: staff.position, approver: isApprover_(staff) },
+    reasons: CONFIG.REASONS,
+    groupName: CONFIG.LINE_GROUP_NAME,
+    today: today_(),
+    tomorrow: addDays_(today_(), 1),
+    now: nowTime_(),
+  };
+}
+
+function apiLogin(code) {
   return api_(function () {
-    return {
-      school: CONFIG.SCHOOL_NAME,
-      staff: allStaff_().map(function (u) { return { name: u.name, position: u.position }; }),
-      reasons: CONFIG.REASONS,
-      groupName: CONFIG.LINE_GROUP_NAME,
-      today: today_(),
-      tomorrow: addDays_(today_(), 1),
-      now: nowTime_(),
-    };
+    const staff = loginByCode_(code);
+    return { token: makeSession_(staff), state: state_(staff) };
   });
 }
 
-function apiSubmit(input) {
-  return api_(function () { return pub_(svcCreateRequest_(input || {})); });
+function apiInit(token) {
+  return authed_(token, state_);
 }
 
-function apiMine(name) {
-  return api_(function () { return svcMyRequests_(name, 20).map(pub_); });
+function apiSubmit(token, input) {
+  return authed_(token, function (me) { return pub_(svcCreateRequest_(me, input || {})); });
 }
 
-function apiCancel(name, id) {
-  return api_(function () { return pub_(svcCancel_(name, String(id))); });
+function apiMine(token) {
+  return authed_(token, function (me) { return svcMyRequests_(me.name, 20).map(pub_); });
 }
 
-function apiReturn(name, id) {
-  return api_(function () { return pub_(svcReturn_(name, String(id))); });
+function apiCancel(token, id) {
+  return authed_(token, function (me) { return pub_(svcCancel_(me.name, String(id))); });
 }
 
-function apiToday() {
-  return api_(function () { return svcToday_().map(pub_); });
+function apiReturn(token, id) {
+  return authed_(token, function (me) { return pub_(svcReturn_(me.name, String(id))); });
+}
+
+/** สรุปวันนี้ของทุกคน — เฉพาะผู้อนุมัติ */
+function apiToday(token) {
+  return authed_(token, function (me) {
+    if (!isApprover_(me)) fail_('หน้านี้สำหรับผู้บริหารเท่านั้น');
+    return svcToday_().map(pub_);
+  });
 }
