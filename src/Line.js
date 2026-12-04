@@ -29,6 +29,41 @@ function reply_(replyToken, messages) {
   } catch (e) { /* ignore */ }
 }
 
+/**
+ * ส่งข้อความด้วย Push API (ใช้โควตาข้อความของ OA — ส่งเข้ากลุ่มนับตามจำนวนสมาชิกในกลุ่ม)
+ * คืน { ok, code, error } ไม่ throw
+ */
+function push_(to, messages) {
+  const token = getProp_('LINE_CHANNEL_ACCESS_TOKEN');
+  if (!token) return { ok: false, code: 0, error: 'ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN' };
+  const list = (Array.isArray(messages) ? messages : [messages])
+    .map(function (m) { return typeof m === 'string' ? { type: 'text', text: m } : m; })
+    .slice(0, 5);
+  const res = UrlFetchApp.fetch(LINE_API + '/message/push', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token, 'X-Line-Retry-Key': Utilities.getUuid() },
+    payload: JSON.stringify({ to: to, messages: list }),
+    muteHttpExceptions: true,
+  });
+  const code = res.getResponseCode();
+  if (code === 200) return { ok: true, code: code };
+  let msg = res.getContentText().slice(0, 300);
+  try { msg = JSON.parse(msg).message || msg; } catch (e) { /* ใช้ข้อความดิบ */ }
+  if (code === 429) msg = 'โควตาข้อความของ LINE OA เดือนนี้หมดแล้ว';
+  console.error('LINE push error ' + code + ': ' + msg);
+  return { ok: false, code: code, error: msg };
+}
+
+/** GET ข้อมูลจาก LINE API (คืน null ถ้าไม่สำเร็จ) */
+function lineGet_(path) {
+  const token = getProp_('LINE_CHANNEL_ACCESS_TOKEN');
+  if (!token) return null;
+  const res = UrlFetchApp.fetch(LINE_API + path, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  try { return JSON.parse(res.getContentText()); } catch (e) { return null; }
+}
+
 // ---------- Actions ----------
 
 function pbAction_(label, data, displayText) {

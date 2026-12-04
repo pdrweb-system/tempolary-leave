@@ -59,7 +59,15 @@ function svcCreateRequest_(staff, input) {
     const err = validateField_(d, f, d[f]);
     if (err) fail_(labels[f] + ': ' + err);
   });
-  return withLock_(function () { return createRequest_(staff, d); });
+  const r = withLock_(function () { return createRequest_(staff, d); });
+  // แจ้งเข้ากลุ่ม LINE ที่แอดมินเลือกไว้ (ถ้าล้มเหลว คำขอยังบันทึกแล้ว ผู้ขอแจ้งเองด้วยปุ่มแชร์ได้)
+  try {
+    r.notified = notifyGroups_(r);
+  } catch (e) {
+    console.error(e && e.stack ? e.stack : e);
+    r.notified = { sent: [], failed: [{ name: 'LINE', error: 'ส่งแจ้งเตือนไม่สำเร็จ' }] };
+  }
+  return r;
 }
 
 function ownRequest_(name, id) {

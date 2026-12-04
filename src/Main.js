@@ -55,6 +55,17 @@ function doPost(e) {
   });
   if (body.events && body.events.length && !events.length) return done_(trace, 'ข้าม: เป็น event ที่ LINE ส่งซ้ำ (redelivery)');
 
+  // จำกลุ่ม LINE ที่บอตอยู่ (ใช้เลือกกลุ่มแจ้งเตือนในหน้าจัดการ)
+  events.forEach(function (ev) {
+    try {
+      if (ev.source && ev.source.type === 'group') {
+        rememberGroup_(ev);
+      }
+    } catch (err) {
+      console.error(err && err.stack ? err.stack : err);
+    }
+  });
+
   // แยก event: ของระบบขอออกนอกสถานที่ทำเอง ที่เหลือส่งต่อให้ระบบเดิม (ถ้าตั้ง FORWARD_WEBHOOK_URL)
   const mine = [];
   const others = [];
