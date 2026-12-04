@@ -74,6 +74,7 @@ function statusStyle_(status) {
     case STATUS.APPROVED: return { bg: '#DCFCE7', fg: '#166534' };
     case STATUS.REJECTED: return { bg: '#FEE2E2', fg: '#991B1B' };
     case STATUS.CANCELLED: return { bg: '#E5E7EB', fg: '#374151' };
+    case 'กลับแล้ว': return { bg: '#E0E7FF', fg: '#3730A3' };
     default: return { bg: '#DBEAFE', fg: '#1E40AF' };
   }
 }
@@ -196,6 +197,79 @@ function linkBubble_() {
       type: 'box',
       layout: 'vertical',
       paddingAll: '12px',
+      contents: [{ type: 'button', style: 'primary', color: UI.BLUE, action: uriAction_('ยื่นคำขอออกนอกสถานที่', webAppUrl_()) }],
+    },
+  };
+}
+
+/** การ์ดสรุปผู้ขอออกนอกสถานที่วันนี้ (อนุมัติแล้ว + รออนุมัติ) พร้อมปุ่มยื่นคำขอ */
+function todayBubble_(list) {
+  const MAX = 12;
+  const approved = list.filter(function (r) { return r.status === STATUS.APPROVED; });
+  const pending = list.filter(function (r) { return r.status === STATUS.PENDING; });
+  const outNow = approved.filter(function (r) { return !r.returnedAt; });
+
+  const stat = function (label, n, color) {
+    return {
+      type: 'box', layout: 'vertical', flex: 1, alignItems: 'center',
+      contents: [
+        { type: 'text', text: String(n), size: 'xl', weight: 'bold', color: color, align: 'center' },
+        { type: 'text', text: label, size: 'xxs', color: UI.MUTED, align: 'center' },
+      ],
+    };
+  };
+
+  const rows = list.slice(0, MAX).map(function (r) {
+    const back = r.returnedAt ? 'กลับแล้ว ' + r.returnedAt.slice(11) + ' น.' : 'กลับ ' + r.timeBack + ' น.';
+    return {
+      type: 'box', layout: 'horizontal', spacing: 'md', paddingTop: '6px', paddingBottom: '6px',
+      contents: [
+        { type: 'text', text: r.timeOut, size: 'sm', weight: 'bold', color: UI.NAVY, flex: 0, gravity: 'top' },
+        {
+          type: 'box', layout: 'vertical', flex: 1, spacing: 'xs',
+          contents: [
+            { type: 'text', text: r.name, size: 'sm', weight: 'bold', color: UI.TEXT, wrap: true },
+            { type: 'text', text: r.place + ' · ' + back, size: 'xs', color: UI.MUTED, wrap: true },
+          ],
+        },
+        statusPill_(r.returnedAt ? 'กลับแล้ว' : r.status),
+      ],
+    };
+  });
+  if (!rows.length) {
+    rows.push({ type: 'text', text: 'วันนี้ยังไม่มีผู้ขอออกนอกสถานที่', size: 'sm', color: UI.MUTED, align: 'center', margin: 'md' });
+  } else if (list.length > MAX) {
+    rows.push({ type: 'text', text: 'และอีก ' + (list.length - MAX) + ' รายการ (ดูทั้งหมดในหน้าเว็บ)', size: 'xs', color: UI.MUTED, margin: 'sm' });
+  }
+
+  return {
+    type: 'bubble',
+    size: 'mega',
+    header: {
+      type: 'box', layout: 'vertical', backgroundColor: UI.NAVY, paddingAll: '18px',
+      contents: [
+        { type: 'text', text: CONFIG.SCHOOL_NAME, color: '#CBD5E1', size: 'xs' },
+        { type: 'text', text: 'การออกนอกสถานที่วันนี้', color: '#FFFFFF', size: 'lg', weight: 'bold' },
+        { type: 'text', text: thaiDate_(today_()) + ' · ข้อมูล ณ ' + nowTime_() + ' น.', color: '#CBD5E1', size: 'xs' },
+      ],
+    },
+    body: {
+      type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md',
+      contents: [
+        {
+          type: 'box', layout: 'horizontal',
+          contents: [
+            stat('ยังไม่กลับ', outNow.length, UI.BLUE),
+            stat('อนุมัติแล้ว', approved.length, UI.GREEN),
+            stat('รออนุมัติ', pending.length, '#B45309'),
+          ],
+        },
+        { type: 'separator', color: UI.LINE },
+        { type: 'box', layout: 'vertical', contents: rows },
+      ],
+    },
+    footer: {
+      type: 'box', layout: 'vertical', paddingAll: '12px',
       contents: [{ type: 'button', style: 'primary', color: UI.BLUE, action: uriAction_('ยื่นคำขอออกนอกสถานที่', webAppUrl_()) }],
     },
   };
