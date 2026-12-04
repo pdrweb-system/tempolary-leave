@@ -224,9 +224,11 @@ function todayBubble_(list) {
   const row = function (cells, opts) {
     return {
       type: 'box', layout: 'horizontal', spacing: 'md', paddingTop: '6px', paddingBottom: '6px',
-      contents: cells.map(function (c, k) {
-        return Object.assign({ type: 'text', size: 'xs', flex: COLS[k], wrap: true, color: UI.TEXT }, opts || {}, c);
-      }),
+      contents: cells.reduce(function (acc, c, k) {
+        if (k) acc.push({ type: 'separator', color: UI.LINE }); // เส้นคั่นระหว่างคอลัมน์
+        acc.push(Object.assign({ type: 'text', size: 'xs', flex: COLS[k], wrap: true, color: '#000000' }, opts || {}, c));
+        return acc;
+      }, []),
     };
   };
 
@@ -235,9 +237,9 @@ function todayBubble_(list) {
   list.slice(0, MAX).forEach(function (r) {
     rows.push(row([
       // เวลาอยู่บรรทัดเดียว (ถ้าจอแคบจะย่อตัวอักษรให้พอดี)
-      { text: dot(r.timeOut) + ' - ' + dot(r.timeBack) + ' น.', color: UI.NAVY, weight: 'bold', wrap: false, adjustMode: 'shrink-to-fit' },
+      { text: dot(r.timeOut) + ' - ' + dot(r.timeBack) + ' น.', weight: 'bold', wrap: false, adjustMode: 'shrink-to-fit' },
       { text: teacherName_(r.name), weight: 'bold' },
-      { text: 'เนื่องจาก' + r.reason + ' ที่ ' + r.place, color: UI.MUTED },
+      { text: 'เนื่องจาก' + r.reason + ' ที่ ' + r.place },
     ]));
   });
   if (!list.length) {
