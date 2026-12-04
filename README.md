@@ -175,6 +175,15 @@ LINE ──> Cloudflare Worker (ตอบ 200, ตรวจลายเซ็น
 
 **ย้อนกลับ:** เปลี่ยน Webhook URL กลับเป็น URL `/exec` และลบ Script property `RELAY_KEY`
 
+## บอตไม่ตอบ? ตรวจสอบด้วย diagnose
+
+ในชีตเลือกเมนู **ระบบออกนอกสถานที่ > ตรวจสอบการเชื่อมต่อ LINE** (หรือรัน `diagnose` ใน Apps Script editor แล้วดู Execution log)
+ระบบจะตรวจ token, `LINE_BOT_USER_ID`, Webhook URL/Use webhook, `RELAY_KEY`, ชีต, ให้ LINE ยิง webhook ทดสอบมาที่สคริปต์,
+ตรวจรูปแบบ Flex และแสดง webhook/reply ครั้งล่าสุด พร้อมบอกวิธีแก้แต่ละข้อ
+
+สาเหตุที่พบบ่อย: แก้โค้ดแล้วไม่ได้ **Deploy > New version**, Deploy ไม่ได้ตั้ง *Anyone*, Webhook URL ลงท้าย `/dev`,
+ตั้ง `RELAY_KEY` โดยไม่ได้ใช้ Worker, หรือ `LINE_BOT_USER_ID` ใส่เป็น @ID แทน `U...`
+
 ## ความปลอดภัยและข้อจำกัด
 - ครูเข้าสู่ระบบด้วยรหัสเข้าใช้งาน ทุกคำสั่งตรวจตัวตนที่ฝั่ง Apps Script จาก session token ที่เซ็นด้วย HMAC
   (ไม่เชื่อชื่อที่หน้าเว็บส่งมา) ครูจึงเห็นและแก้ไขได้เฉพาะคำขอของตนเอง

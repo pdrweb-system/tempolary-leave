@@ -27,20 +27,33 @@ function doPost(e) {
   // คำขอจากหน้าเว็บ (GitHub Pages) มี field "api"
   if (body && body.api) return json_(handleApi_(body.api, body.args));
 
+  // บันทึกว่าได้รับ webhook อะไรและทำอะไรไป (ดูผลได้ด้วยฟังก์ชัน diagnose)
+  const trace = {
+    at: nowText_(),
+    events: (body.events || []).map(function (ev) {
+      return ev.type + (ev.message && ev.message.type === 'text' ? ':' + ev.message.text.slice(0, 40) : '') +
+        (ev.source ? ' [' + ev.source.type + ']' : '');
+    }),
+  };
+
   // ถ้าตั้ง RELAY_KEY: รับ webhook เฉพาะที่มาผ่าน Cloudflare Worker (ซึ่งตรวจ X-Line-Signature ให้แล้ว)
   const relayKey = getProp_('RELAY_KEY');
-  if (relayKey && (!e.parameter || e.parameter.relay !== relayKey)) return ok_();
+  if (relayKey && (!e.parameter || e.parameter.relay !== relayKey)) {
+    return done_(trace, 'ไม่ทำงาน: ตั้ง RELAY_KEY ไว้ แต่ webhook ไม่ได้มาผ่าน Cloudflare Worker');
+  }
 
   // Apps Script อ่าน header X-Line-Signature ไม่ได้ จึงตรวจ destination แทน (ถ้าตั้งค่าไว้)
   const botId = getProp_('LINE_BOT_USER_ID');
-  if (botId && body.destination !== botId) return ok_();
+  if (botId && body.destination !== botId) {
+    return done_(trace, 'ไม่ทำงาน: LINE_BOT_USER_ID (' + botId + ') ไม่ตรงกับ destination (' + body.destination + ')');
+  }
 
   // Apps Script ตอบ LINE เป็น 302 เสมอ ถ้าเปิด Webhook redelivery ไว้ LINE จะส่ง event ซ้ำ
   // จึงทิ้ง event ที่เป็นการส่งซ้ำ ไม่ให้ทั้งระบบนี้และระบบเดิมทำงานซ้ำ
   const events = (body.events || []).filter(function (ev) {
     return !(ev.deliveryContext && ev.deliveryContext.isRedelivery);
   });
-  if (body.events && body.events.length && !events.length) return ok_();
+  if (body.events && body.events.length && !events.length) return done_(trace, 'ข้าม: เป็น event ที่ LINE ส่งซ้ำ (redelivery)');
 
   // แยก event: ของระบบขอออกนอกสถานที่ทำเอง ที่เหลือส่งต่อให้ระบบเดิม (ถ้าตั้ง FORWARD_WEBHOOK_URL)
   const mine = [];
@@ -51,6 +64,7 @@ function doPost(e) {
       ours = isLeaveEvent_(ev);
     } catch (err) {
       console.error(err && err.stack ? err.stack : err);
+      trace.error = 'isLeaveEvent_: ' + (err && err.message);
     }
     (ours ? mine : others).push(ev);
   });
@@ -65,11 +79,29 @@ function doPost(e) {
           handleEvent_(ev);
         } catch (err) {
           if (!err || !err.userFacing) console.error(err && err.stack ? err.stack : err);
-          reply_(ev.replyToken, err && err.userFacing ? err.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่');
+          trace.error = (err && err.message) || String(err);
+          try {
+            reply_(ev.replyToken, err && err.userFacing ? err.message : 'เกิดข้อผิดพลาดของระบบ กรุณาลองใหม่');
+          } catch (e2) {
+            trace.error += ' / ' + (e2 && e2.message);
+          }
         }
       });
     });
   }
+  return done_(trace, events.length
+    ? 'ระบบนี้ทำ ' + mine.length + ' event, ส่งต่อระบบเดิม ' + others.length + ' event' +
+      (others.length && !getProp_('FORWARD_WEBHOOK_URL') ? ' (ไม่ได้ตั้ง FORWARD_WEBHOOK_URL จึงไม่ได้ส่งต่อ)' : '')
+    : 'ได้รับ webhook ทดสอบ (ไม่มี event)');
+}
+
+/** บันทึกผลการรับ webhook ล่าสุดไว้ใน Script properties แล้วตอบ LINE */
+function done_(trace, result) {
+  trace.result = result;
+  try {
+    PropertiesService.getScriptProperties().setProperty('DIAG_LAST_WEBHOOK', JSON.stringify(trace).slice(0, 8000));
+  } catch (e) { /* ไม่ให้การบันทึกทำให้ webhook ล้ม */ }
+  console.log('webhook: ' + JSON.stringify(trace));
   return ok_();
 }
 
