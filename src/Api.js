@@ -12,6 +12,14 @@ function handleApi_(name, args) {
     apiCancel: apiCancel,
     apiReturn: apiReturn,
     apiToday: apiToday,
+    apiAdminRequests: apiAdminRequests,
+    apiAdminDecide: apiAdminDecide,
+    apiAdminCancel: apiAdminCancel,
+    apiAdminStaff: apiAdminStaff,
+    apiAdminSaveStaff: apiAdminSaveStaff,
+    apiAdminResetCode: apiAdminResetCode,
+    apiAdminUnlinkLine: apiAdminUnlinkLine,
+    apiAdminDeleteStaff: apiAdminDeleteStaff,
   };
   const fn = routes[name];
   if (!fn) return { ok: false, error: 'ไม่รู้จักคำสั่ง ' + name };
@@ -58,7 +66,7 @@ function pub_(r) {
 function state_(staff) {
   return {
     school: CONFIG.SCHOOL_NAME,
-    me: { name: staff.name, position: staff.position, approver: isApprover_(staff) },
+    me: { name: staff.name, position: staff.position, approver: isApprover_(staff), admin: staff.role === ROLE.ADMIN },
     reasons: CONFIG.REASONS,
     groupName: CONFIG.LINE_GROUP_NAME,
     today: today_(),
