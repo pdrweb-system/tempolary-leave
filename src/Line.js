@@ -201,35 +201,38 @@ function linkBubble_() {
   };
 }
 
-/** การ์ดสรุปผู้ขอออกนอกสถานที่วันนี้ (อนุมัติแล้ว + รออนุมัติ) */
+/** การ์ดสรุปผู้ขอออกนอกสถานที่วันนี้ (อนุมัติแล้ว + รออนุมัติ) — 3 คอลัมน์: เวลา | ชื่อ-นามสกุล | เหตุผล */
 function todayBubble_(list) {
   const MAX = 15;
-  const rows = list.slice(0, MAX).map(function (r) {
-    const back = r.returnedAt ? 'กลับแล้ว ' + r.returnedAt.slice(11) + ' น.' : 'กลับ ' + r.timeBack + ' น.';
+  const COLS = [4, 6, 7]; // สัดส่วนความกว้างคอลัมน์
+  const dot = function (t) { return String(t || '').replace(':', '.'); };
+  const row = function (cells, opts) {
     return {
       type: 'box', layout: 'horizontal', spacing: 'md', paddingTop: '6px', paddingBottom: '6px',
-      contents: [
-        { type: 'text', text: r.timeOut, size: 'sm', weight: 'bold', color: UI.NAVY, flex: 0, gravity: 'top' },
-        {
-          type: 'box', layout: 'vertical', flex: 1, spacing: 'xs',
-          contents: [
-            // ชื่อ-สกุลอยู่บรรทัดเดียว (ชื่อยาวจะย่อขนาดตัวอักษรให้พอดี)
-            { type: 'text', text: r.name, size: 'sm', weight: 'bold', color: UI.TEXT, wrap: false, adjustMode: 'shrink-to-fit' },
-            { type: 'text', text: r.place + ' · ' + back, size: 'xs', color: UI.MUTED, wrap: true },
-          ],
-        },
-      ],
+      contents: cells.map(function (c, k) {
+        return Object.assign({ type: 'text', size: 'xs', flex: COLS[k], wrap: true, color: UI.TEXT }, opts || {}, c);
+      }),
     };
+  };
+
+  const rows = [row([{ text: 'เวลา' }, { text: 'ชื่อ-นามสกุล' }, { text: 'เหตุผล' }], { color: UI.MUTED, weight: 'bold' }),
+    { type: 'separator', color: UI.LINE }];
+  list.slice(0, MAX).forEach(function (r) {
+    rows.push(row([
+      { text: dot(r.timeOut) + ' - ' + dot(r.timeBack) + ' น.', color: UI.NAVY, weight: 'bold' },
+      { text: r.name, weight: 'bold' },
+      { text: 'เนื่องจาก' + r.reason + ' ที่ ' + r.place, color: UI.MUTED },
+    ]));
   });
-  if (!rows.length) {
-    rows.push({ type: 'text', text: 'วันนี้ยังไม่มีผู้ขอออกนอกสถานที่', size: 'sm', color: UI.MUTED, align: 'center' });
+  if (!list.length) {
+    rows.push({ type: 'text', text: 'วันนี้ยังไม่มีผู้ขอออกนอกสถานที่', size: 'sm', color: UI.MUTED, align: 'center', margin: 'md' });
   } else if (list.length > MAX) {
     rows.push({ type: 'text', text: 'และอีก ' + (list.length - MAX) + ' รายการ (ดูทั้งหมดในหน้าเว็บ)', size: 'xs', color: UI.MUTED, margin: 'sm' });
   }
 
   return {
     type: 'bubble',
-    size: 'mega',
+    size: 'giga',
     header: {
       type: 'box', layout: 'vertical', backgroundColor: UI.NAVY, paddingAll: '18px',
       contents: [
@@ -238,7 +241,7 @@ function todayBubble_(list) {
         { type: 'text', text: thaiDate_(today_()) + ' · ข้อมูล ณ ' + nowTime_() + ' น.', color: '#CBD5E1', size: 'xs' },
       ],
     },
-    body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: rows },
+    body: { type: 'box', layout: 'vertical', paddingAll: '16px', contents: rows },
   };
 }
 
