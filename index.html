@@ -306,7 +306,22 @@
   .steps .now .dot { background: var(--secondary); color: var(--on-secondary); }
   .steps .dot svg { width: 16px; height: 16px; }
   .callout { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--chip-on-bg); color: var(--chip-on-fg); font-size: 15px; margin-bottom: var(--space-3); }
-  .who-pick { margin-bottom: var(--space-3); }
+  .me-line { display: flex; align-items: center; gap: var(--space-3); }
+  .me-line b { display: block; line-height: 1.3; }
+  .me-line small { color: var(--muted-fg); font-size: 14px; }
+
+  /* ---------- Login ---------- */
+  .login { max-width: 420px; margin: 0 auto; }
+  .login .empty { padding-bottom: var(--space-4); }
+  .pw { position: relative; }
+  .pw .input { padding-right: 56px; }
+  .pw-toggle {
+    position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+    width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-fg);
+    display: grid; place-items: center;
+  }
+  .input-code { font-size: 22px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; padding-left: 56px; }
+  .input-code::placeholder { letter-spacing: normal; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -317,6 +332,7 @@
         <h1>ขอออกนอกสถานที่</h1>
       </div>
       <button class="icon-btn" id="refresh" type="button" aria-label="โหลดข้อมูลใหม่" hidden></button>
+      <button class="icon-btn" id="logout" type="button" aria-label="ออกจากระบบ" hidden></button>
     </div>
   </header>
 
@@ -356,7 +372,11 @@
     inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-    chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'
+    chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>'
   };
   function icon(name, cls) {
     return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
@@ -386,10 +406,15 @@
   function initial(name) { return esc((name || '?').replace(/^(นาย|นางสาว|นาง|ผอ\.|ดร\.)\s*/, '').charAt(0)); }
   var STATUS_CLASS = { 'รออนุมัติ': 'pending', 'อนุมัติ': 'approved', 'ไม่อนุมัติ': 'rejected', 'ยกเลิก': 'cancelled' };
 
-  // จำชื่อผู้ใช้ไว้ในเครื่อง ไม่ต้องเลือกใหม่ทุกครั้ง
+  // จำการเข้าสู่ระบบไว้ในเครื่อง (เก็บเฉพาะ session token ไม่เก็บรหัส)
   var store = {
-    get: function () { try { return localStorage.getItem('leave.name') || ''; } catch (e) { return ''; } },
-    set: function (v) { try { localStorage.setItem('leave.name', v); } catch (e) { /* โหมดส่วนตัว */ } }
+    get: function () { try { return localStorage.getItem('leave.session') || ''; } catch (e) { return ''; } },
+    set: function (v) {
+      try {
+        if (v) localStorage.setItem('leave.session', v); else localStorage.removeItem('leave.session');
+        localStorage.removeItem('leave.name'); // ค่าจากเวอร์ชันเลือกชื่อ
+      } catch (e) { /* โหมดส่วนตัว */ }
+    }
   };
 
   // ---------------- Server calls ----------------
@@ -409,8 +434,13 @@
       throw new Error(NET_ERR);
     }).then(function (res) {
       if (res && res.ok) return res.data;
+      if (res && res.auth) { signOut(); toast(res.error, true); }
       throw new Error((res && res.error) || 'เกิดข้อผิดพลาด');
     });
+  }
+  /** เรียก API ในนามผู้ที่เข้าสู่ระบบ */
+  function api(fn) {
+    return call.apply(null, [fn, S.token].concat(Array.prototype.slice.call(arguments, 1)));
   }
 
   // ---------------- Toast / Confirm ----------------
@@ -440,11 +470,23 @@
 
   // ---------------- State ----------------
   // view: new | mine | today
-  var S = { view: 'new', init: null, me: store.get(), form: null, submitted: null, mine: null, today: null, loading: false };
+  var S = { view: 'new', token: store.get(), init: null, form: null, submitted: null, mine: null, today: null };
 
-  function staffNames() { return S.init.staff.map(function (s) { return s.name; }); }
-  function setMe(name) {
-    S.me = name; store.set(name); S.mine = null;
+  function signIn(token, state) {
+    S.token = token; store.set(token);
+    start(state);
+  }
+  function signOut() {
+    S.token = ''; store.set('');
+    S.init = null; S.form = null; S.submitted = null; S.mine = null; S.today = null; S.view = 'new';
+    renderLogin();
+  }
+  function start(state) {
+    S.init = state;
+    if (state.school) { $('#school').textContent = state.school; document.title = 'ขอออกนอกสถานที่ | ' + state.school; }
+    $('#logout').hidden = false;
+    renderNav();
+    render();
   }
 
   function go(view) {
@@ -461,18 +503,19 @@
   function loadView(force) {
     var btn = $('#refresh');
     var job = null;
-    if (S.view === 'mine' && S.me && (force || !S.mine)) job = call('apiMine', S.me).then(function (d) { S.mine = d; });
-    if (S.view === 'today' && (force || !S.today)) job = call('apiToday').then(function (d) { S.today = d; });
-    if (S.view === 'new' && force) job = call('apiInit').then(function (d) { S.init = d; });
+    if (S.view === 'mine' && (force || !S.mine)) job = api('apiMine').then(function (d) { S.mine = d; });
+    if (S.view === 'today' && (force || !S.today)) job = api('apiToday').then(function (d) { S.today = d; });
+    if (S.view === 'new' && force) job = api('apiInit').then(function (d) { S.init = d; });
     if (!job) return Promise.resolve();
     btn.classList.add('spin'); btn.disabled = true;
-    return job.then(render).catch(function (e) { toast(e.message, true); })
+    return job.then(function () { if (S.init) render(); }).catch(function (e) { if (S.init) toast(e.message, true); })
       .then(function () { btn.classList.remove('spin'); btn.disabled = false; });
   }
 
   // ---------------- Nav ----------------
   function renderNav() {
-    var items = [['new', 'plus', 'ยื่นคำขอ'], ['mine', 'list', 'คำขอของฉัน'], ['today', 'users', 'วันนี้']];
+    var items = [['new', 'plus', 'ยื่นคำขอ'], ['mine', 'list', 'คำขอของฉัน']];
+    if (S.init.me.approver) items.push(['today', 'users', 'วันนี้']);
     $('#nav-list').innerHTML = items.map(function (it) {
       return '<li><button type="button" data-go="' + it[0] + '"' + (S.view === it[0] ? ' aria-current="page"' : '') + '>' +
         icon(it[1]) + '<span>' + it[2] + '</span></button></li>';
@@ -486,13 +529,12 @@
     var main = $('#main');
     if (S.view === 'new') {
       main.innerHTML = S.submitted ? viewSuccess() : viewForm();
-      if (!S.submitted && S.init.staff.length) bindForm();
+      if (!S.submitted) bindForm();
     } else if (S.view === 'mine') {
       main.innerHTML = viewMine();
     } else {
       main.innerHTML = viewToday();
     }
-    bindNamePicker();
   }
 
   function skeleton() {
@@ -504,23 +546,52 @@
       '<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>' + (actionHtml || '') + '</div>';
   }
 
-  /** ช่องเลือกชื่อผู้ขอ (ใช้ทั้งในฟอร์มและหน้าคำขอของฉัน) */
-  function namePicker(id, describedBy) {
-    var opts = '<option value="">— เลือกชื่อของคุณ —</option>' + S.init.staff.map(function (s) {
-      return '<option value="' + esc(s.name) + '"' + (s.name === S.me ? ' selected' : '') + '>' +
-        esc(s.name) + (s.position ? ' (' + esc(s.position) + ')' : '') + '</option>';
-    }).join('');
-    return '<label for="' + id + '">ชื่อผู้ขอ <span class="req" aria-hidden="true">*</span></label>' +
-      '<select class="input name-pick" id="' + id + '" autocomplete="off"' + (describedBy ? ' aria-describedby="' + describedBy + '"' : '') + '>' + opts + '</select>';
-  }
-  function bindNamePicker() {
-    $$('.name-pick').forEach(function (sel) {
-      sel.addEventListener('change', function () {
-        setMe(sel.value);
-        if (S.view === 'mine') { render(); loadView(); }
-        else setErr('me', 'me-err', '');
+  // ----- เข้าสู่ระบบ -----
+  function renderLogin() {
+    $('#nav').hidden = true;
+    $('#refresh').hidden = true;
+    $('#logout').hidden = true;
+    var numeric = CFG.numericCode !== false;
+    $('#main').innerHTML = '<div class="login">' +
+      emptyState('lock', 'เข้าสู่ระบบ', 'กรอกรหัสเข้าใช้งานที่ได้รับจากผู้ดูแลระบบ') +
+      '<form id="login-form" class="card" novalidate>' +
+        '<div class="field"><label for="code">รหัสเข้าใช้งาน</label>' +
+          '<div class="pw"><input class="input input-code" id="code" name="code" type="password" required ' +
+            (numeric ? 'inputmode="numeric" pattern="[0-9]*" ' : '') +
+            'autocomplete="current-password" enterkeyhint="go" maxlength="32" placeholder="รหัส ' + (numeric ? '6 หลัก' : '') + '" aria-describedby="code-err code-hint">' +
+          '<button class="pw-toggle" type="button" id="code-toggle" aria-label="แสดงรหัส" aria-pressed="false">' + icon('eye') + '</button></div>' +
+          errEl('code-err') +
+          '<p class="hint" id="code-hint">ระบบจะจำการเข้าสู่ระบบไว้ในเครื่องนี้ ไม่ต้องกรอกทุกครั้ง</p>' +
+        '</div>' +
+        '<button class="btn btn-primary btn-block" type="submit" id="login-btn">' + icon('lock') + 'เข้าสู่ระบบ</button>' +
+      '</form></div>';
+    var input = $('#code'), toggle = $('#code-toggle');
+    toggle.addEventListener('click', function () {
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(show));
+      toggle.setAttribute('aria-label', show ? 'ซ่อนรหัส' : 'แสดงรหัส');
+      toggle.innerHTML = icon(show ? 'eyeOff' : 'eye');
+    });
+    input.addEventListener('input', function () { setErr('code', 'code-err', ''); });
+    $('#login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var code = input.value.trim();
+      if (!code) { setErr('code', 'code-err', 'กรุณากรอกรหัสเข้าใช้งาน'); input.focus(); return; }
+      var btn = $('#login-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>กำลังตรวจสอบ…';
+      call('apiLogin', code).then(function (d) {
+        signIn(d.token, d.state);
+        toast('ยินดีต้อนรับ ' + d.state.me.name);
+      }).catch(function (err) {
+        btn.disabled = false;
+        btn.innerHTML = icon('lock') + 'เข้าสู่ระบบ';
+        setErr('code', 'code-err', err.message);
+        input.select();
       });
     });
+    input.focus();
   }
 
   // ----- ฟอร์มยื่นคำขอ -----
@@ -532,17 +603,14 @@
 
   function viewForm() {
     var d = S.init;
-    if (!d.staff.length) return emptyState('users', 'ยังไม่มีรายชื่อบุคลากร', 'กรุณาให้ผู้ดูแลระบบเพิ่มรายชื่อในชีต Users');
     var f = S.form || (S.form = defaultForm());
     var reasons = d.reasons.concat(['อื่น ๆ']);
     var isOther = f.reason === 'อื่น ๆ';
     return '' +
       '<form id="req-form" novalidate>' +
         '<div id="form-error" role="alert"></div>' +
-        '<fieldset class="card"><legend class="section-title">' + icon('user') + 'ผู้ขอ</legend>' +
-          '<div class="field">' + namePicker('me', 'me-err') + errEl('me-err') +
-          '<p class="hint">ระบบจะจำชื่อไว้ในเครื่องนี้</p></div>' +
-        '</fieldset>' +
+        '<div class="card me-line"><span class="avatar" aria-hidden="true">' + initial(d.me.name) + '</span>' +
+          '<div><small>ผู้ขอ</small><b>' + esc(d.me.name) + '</b><small>' + esc(d.me.position) + '</small></div></div>' +
         '<fieldset class="card"><legend class="section-title">' + icon('pin') + 'ไปที่ไหน</legend>' +
           '<div class="field"><label for="place">สถานที่ <span class="req" aria-hidden="true">*</span></label>' +
           '<input class="input" id="place" name="place" type="text" maxlength="200" autocomplete="off" enterkeyhint="next" ' +
@@ -671,7 +739,6 @@
   function validateForm() {
     var f = S.form, first = null;
     function check(fieldId, errId, msg) { setErr(fieldId, errId, msg); if (msg && !first) first = fieldId ? $('#' + fieldId) : $('[data-reason]'); }
-    check('me', 'me-err', S.me && staffNames().indexOf(S.me) >= 0 ? '' : 'กรุณาเลือกชื่อของคุณ');
     check('place', 'place-err', f.place.trim() ? '' : 'กรุณาระบุสถานที่');
     var reason = f.reason === 'อื่น ๆ' ? f.reasonOther.trim() : f.reason;
     check(f.reason === 'อื่น ๆ' ? 'reasonOther' : null, 'reason-err', reason ? '' : (f.reason === 'อื่น ๆ' ? 'กรุณาระบุภารกิจ' : 'กรุณาเลือกภารกิจ'));
@@ -679,7 +746,7 @@
     check('timeOut', 'timeOut-err', f.timeOut ? '' : 'กรุณาระบุ');
     check('timeBack', 'timeBack-err', !f.timeBack ? 'กรุณาระบุ' : (toMin(f.timeBack) <= toMin(f.timeOut) ? 'ต้องหลังเวลาออก' : ''));
     if (first) { first.focus(); return null; }
-    return { name: S.me, place: f.place.trim(), reason: reason, date: f.date, timeOut: f.timeOut, timeBack: f.timeBack };
+    return { place: f.place.trim(), reason: reason, date: f.date, timeOut: f.timeOut, timeBack: f.timeBack };
   }
 
   function submitForm() {
@@ -689,7 +756,7 @@
     var btn = $('#submit');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>กำลังบันทึก…';
-    call('apiSubmit', payload).then(function (r) {
+    api('apiSubmit', payload).then(function (r) {
       S.form = null;
       S.submitted = r;
       S.mine = null; S.today = null;
@@ -738,7 +805,7 @@
       actions = '<div class="req-actions" style="flex-wrap:wrap">' +
         (r.canReturn ? '<button class="btn btn-primary" type="button" data-act="return" data-id="' + esc(r.id) + '">' + icon('home') + 'แจ้งกลับถึงโรงเรียน</button>' : '') +
         (r.canCancel ? '<button class="btn btn-outline" type="button" data-act="cancel" data-id="' + esc(r.id) + '">' + icon('x') + 'ยกเลิก</button>' +
-          '<a class="btn btn-outline" href="' + esc(r.shareUrl) + '" target="_top" rel="noopener">' + icon('chat') + 'แจ้งกลุ่มอีกครั้ง</a>' : '') +
+          '<a class="btn btn-outline" href="' + esc(r.shareUrl) + '" target="_top" rel="noopener">' + icon('chat') + 'แจ้งกลุ่ม</a>' : '') +
         '</div>';
     }
     var who = opts.showName
@@ -754,9 +821,7 @@
   }
 
   function viewMine() {
-    var head = '<div class="page-head"><h2>คำขอของฉัน</h2>' + (S.mine ? '<span class="meta">' + S.mine.length + ' รายการล่าสุด</span>' : '') + '</div>' +
-      '<div class="card who-pick"><div class="field">' + namePicker('me-mine') + '</div></div>';
-    if (!S.me) return head + emptyState('user', 'เลือกชื่อของคุณ', 'เพื่อดูสถานะคำขอที่เคยยื่นไว้');
+    var head = '<div class="page-head"><h2>คำขอของฉัน</h2>' + (S.mine ? '<span class="meta">' + S.mine.length + ' รายการล่าสุด</span>' : '') + '</div>';
     if (!S.mine) return head + skeleton();
     if (!S.mine.length) return head + emptyState('inbox', 'ยังไม่มีคำขอ', 'เมื่อยื่นคำขอแล้ว รายการจะแสดงที่นี่',
       '<button class="btn btn-primary" type="button" data-go="new">' + icon('plus') + 'ยื่นคำขอ</button>');
@@ -785,7 +850,7 @@
     function run(fn, busyText, okMsg) {
       $$('button', card).forEach(function (b) { b.disabled = true; });
       btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>' + busyText;
-      call(fn, S.me, id).then(function () {
+      api(fn, id).then(function () {
         toast(okMsg);
         S.today = null;
         return loadView(true);
@@ -815,17 +880,22 @@
     $('#main').innerHTML = emptyState('alert', 'ยังไม่ได้ตั้งค่าระบบ', 'ผู้ดูแลระบบต้องใส่ URL /exec ของ Apps Script ในไฟล์ config.js');
     throw new Error('LEAVE_CONFIG.apiUrl is not set');
   }
-  $('#main').innerHTML = skeleton();
-  call('apiInit').then(function (d) {
-    S.init = d;
-    if (d.school) { $('#school').textContent = d.school; document.title = 'ขอออกนอกสถานที่ | ' + d.school; }
-    if (S.me && staffNames().indexOf(S.me) < 0) setMe('');
-    renderNav();
-    render();
-  }).catch(function (e) {
-    $('#main').innerHTML = emptyState('alert', 'ไม่สามารถโหลดข้อมูลได้', e.message,
-      '<button class="btn btn-primary" type="button" onclick="location.reload()">' + icon('refresh') + 'ลองใหม่</button>');
+  $('#logout').innerHTML = icon('logout');
+  $('#logout').addEventListener('click', function () {
+    confirmDialog('ออกจากระบบ?', 'ครั้งถัดไปต้องกรอกรหัสเข้าใช้งานอีกครั้ง', 'ออกจากระบบ').then(function (ok) {
+      if (ok) signOut();
+    });
   });
+  if (!S.token) {
+    renderLogin();
+  } else {
+    $('#main').innerHTML = skeleton();
+    api('apiInit').then(start).catch(function (e) {
+      if (!S.token) return; // session หมดอายุ — แสดงหน้าเข้าสู่ระบบแล้ว
+      $('#main').innerHTML = emptyState('alert', 'ไม่สามารถโหลดข้อมูลได้', e.message,
+        '<button class="btn btn-primary" type="button" onclick="location.reload()">' + icon('refresh') + 'ลองใหม่</button>');
+    });
+  }
 </script>
 </body>
 </html>

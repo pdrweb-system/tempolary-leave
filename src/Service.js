@@ -25,12 +25,6 @@ function withLock_(fn) {
   }
 }
 
-function requireStaff_(name) {
-  const staff = findStaff_(name);
-  if (!staff) fail_('ไม่พบชื่อ "' + name + '" ในรายชื่อบุคลากร กรุณาติดต่อผู้ดูแลระบบ');
-  return staff;
-}
-
 function validateField_(d, field, value) {
   if (!value) return 'กรุณาระบุข้อมูล';
   switch (field) {
@@ -52,8 +46,7 @@ function validateField_(d, field, value) {
   return null;
 }
 
-function svcCreateRequest_(input) {
-  const staff = requireStaff_(input.name);
+function svcCreateRequest_(staff, input) {
   const d = {
     place: String(input.place || '').trim(),
     reason: String(input.reason || '').trim(),

@@ -7,12 +7,15 @@
  *   LINE_BOT_USER_ID           (ไม่บังคับ) Bot user ID (Uxxxx) ใช้ตรวจว่า webhook มาจากบอตของเราจริง
  *   FORWARD_WEBHOOK_URL        (ไม่บังคับ) webhook เดิมของระบบอื่นที่ใช้บอตตัวเดียวกัน — event อื่นจะถูกส่งต่อไปที่นี่
  *   LINE_CHANNEL_SECRET        (จำเป็นถ้าส่งต่อ) Channel secret ใช้เซ็น X-Line-Signature ให้ระบบเดิม
+ *   AUTH_SECRET                (สร้างอัตโนมัติ) กุญแจเซ็น session ของหน้าเว็บ ลบค่านี้ = ทุกคนต้องเข้าสู่ระบบใหม่
  */
 const CONFIG = {
   SCHOOL_NAME: 'โรงเรียนของเรา',
   WEB_URL: 'https://pdrweb-system.github.io/tempolary-leave/', // หน้าเว็บยื่นคำขอ (GitHub Pages) ใช้ในปุ่มของ Flex
   LINE_GROUP_NAME: 'กลุ่มบุคลากร', // ชื่อกลุ่ม LINE ที่มีบอตอยู่ (หน้าเว็บบอกผู้ขอว่าต้องส่งเข้ากลุ่มไหน)
   TIMEZONE: 'Asia/Bangkok',
+  SESSION_DAYS: 180, // จำการเข้าสู่ระบบในเครื่องกี่วัน (เปลี่ยนรหัสของครูในชีต = ออกจากระบบทุกเครื่องทันที)
+  MIN_CODE_LENGTH: 4,
   SHEETS: {
     USERS: 'Users',
     REQUESTS: 'Requests',
@@ -37,8 +40,8 @@ const STATUS = {
 const REQ_ID_RE = /LV-\d{6}-\d{3}/;
 
 // ลำดับคอลัมน์ในชีต (index เริ่มที่ 0) — ถ้าแก้หัวตาราง ให้แก้ทั้ง COLS และ HEADERS ให้ตรงกัน
-const USER_COLS = { name: 0, position: 1, role: 2, userId: 3 };
-const USER_HEADERS = ['ชื่อ-สกุล', 'ตำแหน่ง', 'สิทธิ์', 'LINE userId (เฉพาะผู้อนุมัติ)'];
+const USER_COLS = { name: 0, position: 1, role: 2, userId: 3, code: 4 };
+const USER_HEADERS = ['ชื่อ-สกุล', 'ตำแหน่ง', 'สิทธิ์', 'LINE userId (เฉพาะผู้อนุมัติ)', 'รหัสเข้าใช้งาน'];
 
 const REQ_COLS = {
   id: 0,
