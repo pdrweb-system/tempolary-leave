@@ -27,14 +27,25 @@ function doPost(e) {
   // คำขอจากหน้าเว็บ (GitHub Pages) มี field "api"
   if (body && body.api) return json_(handleApi_(body.api, body.args));
 
+  // ถ้าตั้ง RELAY_KEY: รับ webhook เฉพาะที่มาผ่าน Cloudflare Worker (ซึ่งตรวจ X-Line-Signature ให้แล้ว)
+  const relayKey = getProp_('RELAY_KEY');
+  if (relayKey && (!e.parameter || e.parameter.relay !== relayKey)) return ok_();
+
   // Apps Script อ่าน header X-Line-Signature ไม่ได้ จึงตรวจ destination แทน (ถ้าตั้งค่าไว้)
   const botId = getProp_('LINE_BOT_USER_ID');
   if (botId && body.destination !== botId) return ok_();
 
+  // Apps Script ตอบ LINE เป็น 302 เสมอ ถ้าเปิด Webhook redelivery ไว้ LINE จะส่ง event ซ้ำ
+  // จึงทิ้ง event ที่เป็นการส่งซ้ำ ไม่ให้ทั้งระบบนี้และระบบเดิมทำงานซ้ำ
+  const events = (body.events || []).filter(function (ev) {
+    return !(ev.deliveryContext && ev.deliveryContext.isRedelivery);
+  });
+  if (body.events && body.events.length && !events.length) return ok_();
+
   // แยก event: ของระบบขอออกนอกสถานที่ทำเอง ที่เหลือส่งต่อให้ระบบเดิม (ถ้าตั้ง FORWARD_WEBHOOK_URL)
   const mine = [];
   const others = [];
-  (body.events || []).forEach(function (ev) {
+  events.forEach(function (ev) {
     let ours = false;
     try {
       ours = isLeaveEvent_(ev);
@@ -45,7 +56,7 @@ function doPost(e) {
   });
 
   // ส่งต่อก่อน เพื่อให้ระบบเดิมได้รับ event เร็วที่สุด
-  if (others.length || !(body.events || []).length) forwardEvents_(body.destination, others);
+  if (others.length || !events.length) forwardEvents_(body.destination, others);
 
   if (mine.length) {
     withLock_(function () {
