@@ -322,8 +322,8 @@
   }
   .input-code { font-size: 22px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; padding-left: 56px; }
   /* ---------- Admin ---------- */
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); background: var(--muted); border-radius: var(--radius-sm); margin-bottom: var(--space-4); }
-  .tabs button { min-height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-fg); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); padding: var(--space-1); background: var(--muted); border-radius: var(--radius-sm); margin-bottom: var(--space-4); }
+  .tabs button { min-height: 44px; font-size: 14px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-fg); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
   .tabs button[aria-selected="true"] { background: var(--card); color: var(--secondary); box-shadow: var(--shadow); }
   .filters .grid-2 { margin-bottom: var(--space-3); }
   .grid-2 > * { min-width: 0; }
@@ -355,6 +355,23 @@
   .req-meta { font-size: 12px; color: var(--muted-fg); margin-top: var(--space-1); }
   #staff-dlg .field { margin-bottom: var(--space-3); }
   .big-code { font-size: 34px; font-weight: 700; letter-spacing: .25em; text-align: center; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--muted); margin-bottom: var(--space-4); font-variant-numeric: tabular-nums; }
+
+  .switch { position: relative; width: 52px; height: 32px; flex: none; }
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--border); transition: background var(--dur-fast) var(--ease); }
+  .switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform var(--dur-fast) var(--ease); }
+  .switch input:checked + span { background: var(--success); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+  .switch input:focus-visible + span { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .switch input:disabled + span { opacity: .5; }
+  .group-row { display: flex; align-items: center; gap: var(--space-3); }
+  .group-row > div { flex: 1; min-width: 0; }
+  .group-row b { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+  .group-row small { color: var(--muted-fg); font-size: 13px; }
+  .quota-bar { height: 8px; border-radius: 4px; background: var(--muted); overflow: hidden; margin: var(--space-2) 0 var(--space-1); }
+  .quota-bar i { display: block; height: 100%; background: var(--secondary); }
+  .quota-bar i.warn { background: var(--danger); }
+  .callout.warn { background: var(--st-pending-bg); color: var(--st-pending-fg); }
 
   .input-code::placeholder { letter-spacing: normal; font-size: 16px; }
 </style>
@@ -858,7 +875,24 @@
 
   function viewSuccess() {
     var r = S.submitted;
+    var n = r.notified || { sent: [], failed: [] };
+    if (n.sent.length) {
+      return '<div class="page-head"><h2>ส่งคำขอเรียบร้อย</h2></div>' +
+        '<ol class="steps">' +
+          '<li class="done"><span class="dot">' + icon('check') + '</span>บันทึกคำขอ ' + esc(r.id) + ' แล้ว</li>' +
+          '<li class="done"><span class="dot">' + icon('check') + '</span>แจ้งเข้ากลุ่ม LINE แล้ว: ' + esc(n.sent.join(', ')) + '</li>' +
+          '<li class="now" aria-current="step"><span class="dot">3</span>รอผู้บริหารอนุมัติในกลุ่ม</li>' +
+        '</ol>' +
+        (n.failed.length ? '<p class="callout warn">แจ้งบางกลุ่มไม่สำเร็จ: ' + esc(n.failed.map(function (f) { return f.name; }).join(', ')) + '</p>' : '') +
+        requestCard(r, { hideActions: true }) +
+        '<div style="display:grid;gap:8px">' +
+          '<button class="btn btn-primary btn-block" id="share" type="button" data-go="mine">' + icon('list') + 'ดูคำขอของฉัน</button>' +
+          '<button class="btn btn-outline btn-block" type="button" data-go="new">' + icon('plus') + 'ยื่นคำขอใหม่</button>' +
+          '<a class="btn btn-outline btn-block" href="' + esc(r.shareUrl) + '" target="_top" rel="noopener">' + icon('chat') + 'แจ้งกลุ่มอื่นเพิ่มเติม</a>' +
+        '</div>';
+    }
     return '<div class="page-head"><h2>อีกหนึ่งขั้นตอน</h2></div>' +
+      (n.failed.length ? '<p class="callout warn">แจ้งเข้ากลุ่ม LINE อัตโนมัติไม่สำเร็จ (' + esc(n.failed[0].error) + ') กรุณากดปุ่มด้านล่างเพื่อแจ้งเอง</p>' : '') +
       '<ol class="steps">' +
         '<li class="done"><span class="dot">' + icon('check') + '</span>บันทึกคำขอ ' + esc(r.id) + ' แล้ว</li>' +
         '<li class="now" aria-current="step"><span class="dot">2</span>แจ้งเข้ากลุ่ม LINE เพื่อให้ผู้บริหารอนุมัติ</li>' +
@@ -928,7 +962,7 @@
   function adminState() {
     if (!S.admin) {
       var t = S.init.today;
-      S.admin = { tab: 'req', from: t.slice(0, 8) + '01', to: t, status: '', q: '', reqs: null, staff: null, sq: '', show: {} };
+      S.admin = { tab: 'req', groups: null, from: t.slice(0, 8) + '01', to: t, status: '', q: '', reqs: null, staff: null, sq: '', show: {} };
     }
     return S.admin;
   }
@@ -941,6 +975,9 @@
     if (A.tab === 'staff' && (force || !A.staff)) {
       return api('apiAdminStaff').then(function (d) { A.staff = d; });
     }
+    if (A.tab === 'groups' && (force || !A.groups)) {
+      return api('apiAdminGroups').then(function (d) { A.groups = d; });
+    }
     return null;
   }
 
@@ -948,9 +985,11 @@
     var A = adminState();
     var head = '<div class="page-head"><h2>จัดการระบบ</h2><span class="meta">ผู้ดูแลระบบ</span></div>' +
       '<div class="tabs" role="tablist">' +
-        '<button type="button" role="tab" data-tab="req" aria-selected="' + (A.tab === 'req') + '">' + icon('list') + 'คำขอทั้งหมด</button>' +
+        '<button type="button" role="tab" data-tab="req" aria-selected="' + (A.tab === 'req') + '">' + icon('list') + 'คำขอ</button>' +
         '<button type="button" role="tab" data-tab="staff" aria-selected="' + (A.tab === 'staff') + '">' + icon('users') + 'บุคลากร</button>' +
+        '<button type="button" role="tab" data-tab="groups" aria-selected="' + (A.tab === 'groups') + '">' + icon('chat') + 'กลุ่ม LINE</button>' +
       '</div>';
+    if (A.tab === 'groups') return head + adminGroupsView(A);
     return head + (A.tab === 'req' ? adminReqView(A) : adminStaffView(A));
   }
 
@@ -1068,6 +1107,24 @@
         var pos = q.selectionStart; render(); var n = $('#af-q'); n.focus(); n.setSelectionRange(pos, pos);
       });
       $('#af-csv').addEventListener('click', function () { exportCsv(filteredReqs(A), A); });
+    } else if (A.tab === 'groups') {
+      var rf = $('#ag-refresh');
+      if (rf) rf.addEventListener('click', function () {
+        rf.disabled = true; rf.innerHTML = '<span class="spinner" aria-hidden="true"></span>กำลังตรวจสอบ…';
+        api('apiAdminRefreshGroups').then(function (d) { A.groups = d; toast('อัปเดตรายชื่อกลุ่มแล้ว'); render(); })
+          .catch(function (e) { toast(e.message, true); render(); });
+      });
+      $$('[data-group-toggle]').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          var id = cb.dataset.groupToggle, on = cb.checked;
+          cb.disabled = true;
+          api('apiAdminSetGroup', id, on).then(function (g) {
+            A.groups.groups = A.groups.groups.map(function (x) { return x.id === g.id ? g : x; });
+            toast((on ? 'เปิด' : 'ปิด') + 'แจ้งเตือนกลุ่ม ' + g.name);
+            render();
+          }).catch(function (e) { cb.checked = !on; cb.disabled = false; toast(e.message, true); });
+        });
+      });
     } else {
       var sq = $('#as-q');
       sq.addEventListener('input', function () {
@@ -1197,6 +1254,61 @@
     }
   }
 
+  function adminGroupsView(A) {
+    if (!A.groups) return skeleton();
+    var d = A.groups, q = d.quota, html = '';
+    var on = d.groups.filter(function (g) { return g.notify; });
+    html += '<p class="callout">เมื่อครูกดบันทึกคำขอ บอตจะส่งการ์ดคำขอ (พร้อมปุ่มอนุมัติ) เข้า<b>ทุกกลุ่มที่เปิดไว้</b>โดยอัตโนมัติ' +
+      (on.length ? ' · ตอนนี้เปิด ' + on.length + ' กลุ่ม' : ' · ตอนนี้ยังไม่ได้เปิดกลุ่มใด ครูต้องกดแชร์เข้ากลุ่มเอง') + '</p>';
+    if (q) {
+      var pct = q.limit ? Math.min(100, Math.round(q.used / q.limit * 100)) : 0;
+      html += '<div class="card"><div class="section-title" style="margin:0">' + icon('send') + 'โควตาข้อความ LINE เดือนนี้</div>' +
+        (q.limit
+          ? '<div class="quota-bar" role="progressbar" aria-label="โควตาที่ใช้ไป" aria-valuemin="0" aria-valuemax="' + q.limit + '" aria-valuenow="' + q.used + '"><i class="' + (pct >= 80 ? 'warn' : '') + '" style="width:' + pct + '%"></i></div>' +
+            '<div class="hint">ใช้ไป ' + q.used + ' / ' + q.limit + ' ข้อความ (' + pct + '%) · ส่งเข้ากลุ่มนับตามจำนวนสมาชิก เช่น กลุ่ม 40 คน = 40 ข้อความต่อคำขอ</div>'
+          : '<div class="hint">ใช้ไป ' + q.used + ' ข้อความ (แพ็กเกจไม่จำกัดจำนวน)</div>') +
+      '</div>';
+    }
+    html += '<div class="page-head" style="margin-top:var(--space-4)"><h2 style="font-size:17px">เลือกกลุ่มที่แจ้งเตือน</h2>' +
+      '<button class="btn btn-outline btn-sm" type="button" id="ag-refresh">' + icon('refresh') + 'ตรวจสอบกลุ่ม</button></div>';
+    if (!d.groups.length) {
+      return html + emptyState('chat', 'ยังไม่พบกลุ่ม LINE', 'เชิญบอตเข้ากลุ่ม แล้วพิมพ์ข้อความใดก็ได้ในกลุ่ม 1 ครั้ง บอตจะจดจำกลุ่ม จากนั้นกดโหลดข้อมูลใหม่ (ปุ่มมุมขวาบน)');
+    }
+    html += d.groups.map(function (g) {
+      var id = esc(g.id);
+      return '<article class="card"><div class="group-row">' +
+        '<span class="avatar" aria-hidden="true">' + icon('users') + '</span>' +
+        '<div><b id="g-' + id + '">' + esc(g.name) + '</b><small>' +
+          (g.left ? 'บอตไม่ได้อยู่ในกลุ่มนี้แล้ว' : g.notify ? 'แจ้งเตือนคำขอใหม่' : 'ไม่แจ้งเตือน') + '</small></div>' +
+        '<label class="switch"><input type="checkbox" role="switch" data-group-toggle="' + id + '" aria-labelledby="g-' + id + '"' +
+          (g.notify ? ' checked' : '') + (g.left ? ' disabled' : '') + '><span></span></label>' +
+        '</div><div class="more-row">' +
+          (g.left ? '' : '<button class="btn btn-outline btn-sm" type="button" data-grp="test" data-id="' + id + '">' + icon('send') + 'ส่งข้อความทดสอบ</button>') +
+          '<button class="btn btn-danger-outline btn-sm" type="button" data-grp="remove" data-id="' + id + '">' + icon('trash') + 'ลบออกจากรายการ</button>' +
+        '</div></article>';
+    }).join('');
+    return html + '<p class="hint">ไม่เห็นกลุ่มที่ต้องการ? พิมพ์ข้อความใดก็ได้ในกลุ่มนั้น 1 ครั้ง แล้วโหลดข้อมูลใหม่</p>';
+  }
+
+  function onGroupAction(btn) {
+    var A = adminState(), id = btn.dataset.id;
+    var g = A.groups.groups.filter(function (x) { return x.id === id; })[0];
+    if (!g) return;
+    if (btn.dataset.grp === 'test') {
+      return confirmDialog('ส่งข้อความทดสอบ?', 'บอตจะส่งข้อความทดสอบเข้ากลุ่ม "' + g.name + '" (ใช้โควตาข้อความตามจำนวนสมาชิก)', 'ส่งทดสอบ').then(function (ok) {
+        if (!ok) return;
+        btn.disabled = true;
+        api('apiAdminTestGroup', id).then(function () { toast('ส่งข้อความทดสอบแล้ว'); }).catch(function (e) { toast(e.message, true); })
+          .then(function () { btn.disabled = false; });
+      });
+    }
+    return confirmDialog('ลบกลุ่มออกจากรายการ?', '"' + g.name + '" จะไม่ได้รับแจ้งเตือน (ถ้ามีข้อความในกลุ่มอีก กลุ่มจะกลับมาในรายการ)', 'ลบ').then(function (ok) {
+      if (ok) api('apiAdminRemoveGroup', id).then(function () {
+        A.groups.groups = A.groups.groups.filter(function (x) { return x.id !== id; }); render(); toast('ลบแล้ว');
+      }).catch(function (e) { toast(e.message, true); });
+    });
+  }
+
   // ---------------- Actions ----------------
   function onAction(btn) {
     var id = btn.dataset.id, act = btn.dataset.act;
@@ -1224,6 +1336,8 @@
     if (g) { go(g.dataset.go); return; }
     var a = e.target.closest('[data-act]');
     if (a && !a.disabled) onAction(a);
+    var gp = e.target.closest('[data-grp]');
+    if (gp && !gp.disabled) { onGroupAction(gp); return; }
     var ad = e.target.closest('[data-adm],[data-staff]');
     if (ad && !ad.disabled) onAdminAction(ad);
   });

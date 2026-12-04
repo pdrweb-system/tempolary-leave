@@ -54,6 +54,11 @@ function setup() {
       .build();
   }));
 
+  const groups = ensureSheet_(ss, CONFIG.SHEETS.GROUPS, GROUP_HEADERS);
+  groups.getRange(2, GROUP_COLS.groupId + 1, groups.getMaxRows() - 1, 1).setNumberFormat('@');
+  groups.setColumnWidth(GROUP_COLS.groupId + 1, 300);
+  groups.setColumnWidth(GROUP_COLS.name + 1, 220);
+
   const def = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
 

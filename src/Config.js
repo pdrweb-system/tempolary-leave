@@ -20,6 +20,7 @@ const CONFIG = {
   SHEETS: {
     USERS: 'Users',
     REQUESTS: 'Requests',
+    GROUPS: 'Groups',
   },
   REASONS: ['ติดต่อราชการ', 'ประชุม/อบรม', 'พานักเรียนไปกิจกรรม', 'พบแพทย์', 'ธุระส่วนตัว'],
 };
@@ -43,6 +44,11 @@ const REQ_ID_RE = /LV-\d{6}-\d{3}/;
 // ลำดับคอลัมน์ในชีต (index เริ่มที่ 0) — ถ้าแก้หัวตาราง ให้แก้ทั้ง COLS และ HEADERS ให้ตรงกัน
 const USER_COLS = { name: 0, position: 1, role: 2, userId: 3, code: 4 };
 const USER_HEADERS = ['ชื่อ-สกุล', 'ตำแหน่ง', 'สิทธิ์', 'LINE userId (เฉพาะผู้อนุมัติ)', 'รหัสเข้าใช้งาน'];
+
+// กลุ่ม LINE ที่บอตอยู่ (บันทึกอัตโนมัติเมื่อมีข้อความในกลุ่ม) — แอดมินเลือกกลุ่มที่จะแจ้งเตือนในหน้าจัดการ
+const GROUP_COLS = { groupId: 0, name: 1, notify: 2, status: 3, updatedAt: 4 };
+const GROUP_HEADERS = ['LINE groupId', 'ชื่อกลุ่ม', 'แจ้งเตือนคำขอใหม่', 'สถานะ', 'อัปเดตเมื่อ'];
+const GROUP_STATUS = { IN: 'อยู่ในกลุ่ม', LEFT: 'ออกจากกลุ่มแล้ว' };
 
 const REQ_COLS = {
   id: 0,

@@ -20,6 +20,11 @@ function handleApi_(name, args) {
     apiAdminResetCode: apiAdminResetCode,
     apiAdminUnlinkLine: apiAdminUnlinkLine,
     apiAdminDeleteStaff: apiAdminDeleteStaff,
+    apiAdminGroups: apiAdminGroups,
+    apiAdminSetGroup: apiAdminSetGroup,
+    apiAdminRefreshGroups: apiAdminRefreshGroups,
+    apiAdminTestGroup: apiAdminTestGroup,
+    apiAdminRemoveGroup: apiAdminRemoveGroup,
   };
   const fn = routes[name];
   if (!fn) return { ok: false, error: 'ไม่รู้จักคำสั่ง ' + name };
@@ -59,6 +64,7 @@ function pub_(r) {
     canCancel: r.status === STATUS.PENDING,
     canReturn: canReturn_(r),
     shareUrl: r.status === STATUS.PENDING ? shareUrl_(r) : '',
+    notified: r.notified || null,
   };
 }
 

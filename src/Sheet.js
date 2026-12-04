@@ -41,7 +41,7 @@ function normalizeCell_(v, key) {
 function toCell_(v, key) {
   if (v === undefined || v === null) return '';
   if (v instanceof Date) return v;
-  if (['date', 'timeOut', 'timeBack', 'userId', 'code'].indexOf(key) >= 0 && v !== '') return "'" + v;
+  if (['date', 'timeOut', 'timeBack', 'userId', 'code', 'groupId'].indexOf(key) >= 0 && v !== '') return "'" + v;
   return v;
 }
 
