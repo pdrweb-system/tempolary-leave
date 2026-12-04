@@ -219,7 +219,7 @@ function teacherName_(name) {
 /** การ์ดสรุปผู้ขอออกนอกสถานที่วันนี้ (อนุมัติแล้ว + รออนุมัติ) — 3 คอลัมน์: เวลา | ชื่อ-นามสกุล | เหตุผล */
 function todayBubble_(list) {
   const MAX = 15;
-  const COLS = [4, 6, 7]; // สัดส่วนความกว้างคอลัมน์
+  const COLS = [5, 4, 7]; // สัดส่วนความกว้างคอลัมน์
   const dot = function (t) { return String(t || '').replace(':', '.'); };
   const row = function (cells, opts) {
     return {
@@ -230,11 +230,12 @@ function todayBubble_(list) {
     };
   };
 
-  const rows = [row([{ text: 'เวลา' }, { text: 'คุณครู' }, { text: 'เหตุผล' }], { color: UI.MUTED, weight: 'bold' }),
+  const rows = [row([{ text: 'เวลา' }, { text: 'คุณครู' }, { text: 'เหตุผล' }], { color: UI.MUTED, weight: 'bold', align: 'center' }),
     { type: 'separator', color: UI.LINE }];
   list.slice(0, MAX).forEach(function (r) {
     rows.push(row([
-      { text: dot(r.timeOut) + ' - ' + dot(r.timeBack) + ' น.', color: UI.NAVY, weight: 'bold' },
+      // เวลาอยู่บรรทัดเดียว (ถ้าจอแคบจะย่อตัวอักษรให้พอดี)
+      { text: dot(r.timeOut) + ' - ' + dot(r.timeBack) + ' น.', color: UI.NAVY, weight: 'bold', wrap: false, adjustMode: 'shrink-to-fit' },
       { text: teacherName_(r.name), weight: 'bold' },
       { text: 'เนื่องจาก' + r.reason + ' ที่ ' + r.place, color: UI.MUTED },
     ]));
