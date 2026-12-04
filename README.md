@@ -62,7 +62,7 @@ postback ของระบบนี้ขึ้นต้นด้วย `leave=
    - `FORWARD_WEBHOOK_URL` = URL webhook เดิมจากข้อ 1
    - `LINE_CHANNEL_SECRET` = Channel secret (LINE Developers > Basic settings)
 3. รันฟังก์ชัน `testForward` ใน Apps Script ถ้า log ไม่มี error แปลว่าระบบเดิมรับได้
-4. เปลี่ยน Webhook URL ใน LINE Developers เป็น URL `/exec` ของระบบนี้
+4. เปลี่ยน Webhook URL ใน LINE Developers เป็น URL `/exec` ของระบบนี้ (หรือ URL ของ Cloudflare Worker ถ้าตั้งตามหัวข้อ “แก้ error 302”)
 5. ทดสอบใช้งานระบบเดิมตามปกติ (เช่นคำสั่งหรือ Rich menu เดิม) ว่ายังตอบได้
 
 **ย้อนกลับ:** ถ้ามีปัญหา เปลี่ยน Webhook URL ใน LINE Developers กลับเป็น URL เดิม ระบบเดิมจะทำงานเหมือนก่อนทันที
@@ -95,7 +95,9 @@ src/                โค้ด Apps Script (API + webhook LINE)
   Auth.js           เข้าสู่ระบบด้วยรหัส และ session token (HMAC)
   Line.js           เรียก Reply API, สร้าง Flex, วันที่แบบไทย
   Sheet.js          อ่าน/เขียน Google Sheet
-  Setup.js          สร้างชีตและหัวตาราง (setup) และทดสอบ token
+  Setup.js          สร้างชีตและหัวตาราง (setup), สร้างรหัสเข้าใช้งาน และทดสอบ token
+cloudflare-worker/
+  worker.js         ตัวรับ webhook ที่ตอบ LINE เป็น 200 แล้วส่งต่อให้ Apps Script (แก้ error 302)
 ```
 
 ## วิธีติดตั้ง
@@ -133,7 +135,8 @@ src/                โค้ด Apps Script (API + webhook LINE)
 3. ถ้า webhook ของ OA ถูกใช้โดยระบบอื่นอยู่ ให้ทำตามหัวข้อ “ใช้บอตร่วมกับระบบเดิม” **ก่อน** เปลี่ยน Webhook URL
    ถ้าไม่มีระบบอื่น นำ URL ไปใส่ LINE Developers > Messaging API > **Webhook URL** แล้วเปิด **Use webhook** ได้เลย
 
-> ปุ่ม **Verify** ของ LINE อาจแจ้ง error เพราะ Apps Script ตอบด้วย redirect (302) แต่ webhook ใช้งานได้ปกติ ให้ทดสอบด้วยข้อความจริง
+> Apps Script ตอบ webhook ด้วย **302** เสมอ LINE จึงแจ้ง error *“The webhook returned an HTTP status code other than 200 (302 Found)”*
+> ระบบยังทำงานได้ แต่แนะนำให้ตั้ง **Cloudflare Worker** คั่นหน้าเพื่อให้ LINE ได้ 200 (ดูหัวข้อ “แก้ error 302 ด้วย Cloudflare Worker”)
 >
 > หน้าเว็บเรียก Apps Script แบบ `POST` (Content-Type `text/plain`) ซึ่ง Apps Script ตอบกลับพร้อมอนุญาต CORS ให้อยู่แล้ว
 > ต้อง Deploy แบบ **Who has access: Anyone** ไม่เช่นนั้นหน้าเว็บจะขึ้นว่า “API ตอบกลับไม่ถูกต้อง”
@@ -144,6 +147,33 @@ src/                โค้ด Apps Script (API + webhook LINE)
 1. ตรวจว่าบอตอยู่ใน**กลุ่มบุคลากร** (ชื่อตรงกับ `LINE_GROUP_NAME`) แล้วพิมพ์ `ลิงก์ขอออก` บอตจะส่งการ์ดพร้อมลิงก์หน้าเว็บ
 2. ผู้บริหารแต่ละคน แอดบอตเป็นเพื่อน แล้วพิมพ์ในแชตส่วนตัวครั้งเดียว: `ผูกบัญชี ชื่อ-สกุล` (ตรงกับชีต Users)
 3. (แนะนำ) ปักหมุดลิงก์หน้าเว็บในกลุ่ม หรือสร้าง **Rich menu** ปุ่มชนิด **ลิงก์** ไปที่ URL `/exec`
+
+## แก้ error 302 ด้วย Cloudflare Worker
+
+Apps Script ส่ง `302 Found` ทุกครั้งที่รับ POST (ข้อจำกัดของ Google แก้ในโค้ด Apps Script ไม่ได้)
+โค้ดยังทำงานครบ แต่ LINE นับเป็น error และถ้าเปิด **Webhook redelivery** LINE จะส่ง event ซ้ำ
+(ระบบนี้ทิ้ง event ที่เป็นการส่งซ้ำแล้ว จึงไม่ทำงานซ้ำ แต่หน้า LINE Developers จะยังขึ้น error)
+
+วิธีแก้คือให้ LINE ส่ง webhook ไปที่ Cloudflare Worker (ฟรี) ซึ่งตอบ **200** ทันที แล้วส่งต่อให้ Apps Script ในเบื้องหลัง
+และ Worker **ตรวจ `X-Line-Signature` ของจริง**ได้ (Apps Script ทำไม่ได้) จึงปลอดภัยขึ้นด้วย
+
+```
+LINE ──> Cloudflare Worker (ตอบ 200, ตรวจลายเซ็น) ──> Apps Script ──> ระบบเดิม (ถ้าตั้งส่งต่อ)
+```
+
+**ขั้นตอน**
+1. สมัคร/เข้า [Cloudflare Dashboard](https://dash.cloudflare.com/) > **Workers & Pages** > **Create** > **Create Worker** ตั้งชื่อ เช่น `line-leave-webhook` > **Deploy**
+2. กด **Edit code** ลบโค้ดเดิม วางโค้ดจาก [`cloudflare-worker/worker.js`](cloudflare-worker/worker.js) แล้วกด **Deploy**
+3. **Settings > Variables and Secrets** เพิ่ม
+   - `GAS_URL` = URL `/exec` ของ Apps Script
+   - `LINE_CHANNEL_SECRET` (ชนิด Secret) = Channel secret จาก LINE Developers > Basic settings
+   - `RELAY_KEY` (ชนิด Secret) = ข้อความสุ่มยาว ๆ ที่คิดขึ้นเอง
+4. ใน Apps Script > Script properties เพิ่ม `RELAY_KEY` = ค่าเดียวกับข้อ 3
+   (ตั้งแล้ว Apps Script จะรับ webhook เฉพาะที่มาผ่าน Worker — หน้าเว็บยังเรียก API ได้ตามปกติ)
+5. LINE Developers > Messaging API > **Webhook URL** = URL ของ Worker (เช่น `https://line-leave-webhook.<ชื่อบัญชี>.workers.dev`) แล้วกด **Verify** ต้องขึ้น **Success**
+6. ทดสอบส่งข้อความในกลุ่ม ทั้งของระบบนี้และของระบบเดิม
+
+**ย้อนกลับ:** เปลี่ยน Webhook URL กลับเป็น URL `/exec` และลบ Script property `RELAY_KEY`
 
 ## ความปลอดภัยและข้อจำกัด
 - ครูเข้าสู่ระบบด้วยรหัสเข้าใช้งาน ทุกคำสั่งตรวจตัวตนที่ฝั่ง Apps Script จาก session token ที่เซ็นด้วย HMAC
