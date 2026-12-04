@@ -116,6 +116,8 @@ function ok_() {
 // คำสั่งของระบบนี้ (ตั้งให้เฉพาะเจาะจง เพื่อไม่ชนกับคำสั่งของระบบอื่นที่ใช้บอตตัวเดียวกัน)
 const LINK_CMD_RE = /^(ลิงก์ขอออก|ลิงค์ขอออก|ขอออกนอกสถานที่)$/;
 const BIND_CMD_RE = /^ผูกบัญชี\s+(.+)$/;
+// พิมพ์ "ขออนุญาตออกนอกสถานที่" (ไม่มีรหัสคำขอ) → สรุปการออกนอกสถานที่วันนี้ + ปุ่มยื่นคำขอ
+const SUMMARY_CMD_RE = /^ขออนุญาตออกนอกสถานที่/;
 
 /** event นี้เป็นของระบบขอออกนอกสถานที่หรือไม่ (ถ้าไม่ใช่ จะถูกส่งต่อให้ระบบเดิม) */
 function isLeaveEvent_(ev) {
@@ -124,7 +126,7 @@ function isLeaveEvent_(ev) {
   }
   if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text') return false;
   const text = ev.message.text.trim();
-  if (LINK_CMD_RE.test(text) || BIND_CMD_RE.test(text)) return true;
+  if (LINK_CMD_RE.test(text) || BIND_CMD_RE.test(text) || SUMMARY_CMD_RE.test(text)) return true;
   const m = REQ_ID_RE.exec(text);
   return !!(m && findRequest_(m[0]));
 }
@@ -143,10 +145,15 @@ function handleEvent_(ev) {
   // 2) ขอลิงก์หน้าเว็บ
   if (LINK_CMD_RE.test(text)) return reply_(token, flex_('ระบบขอออกนอกสถานที่', linkBubble_()));
 
-  // 3) ข้อความที่มีรหัสคำขอ → แสดง Flex ของคำขอนั้น
+  // 3) ข้อความที่มีรหัสคำขอ → แสดง Flex ของคำขอนั้น (ข้อความที่หน้าเว็บส่งเข้ากลุ่มก็เข้าข้อนี้)
   const m = REQ_ID_RE.exec(text);
   const r = m && findRequest_(m[0]);
-  if (r) reply_(token, requestFlex_(r));
+  if (r) return reply_(token, requestFlex_(r));
+
+  // 4) "ขออนุญาตออกนอกสถานที่" → สรุปผู้ออกนอกสถานที่วันนี้
+  if (SUMMARY_CMD_RE.test(text)) {
+    return reply_(token, flex_('ออกนอกสถานที่วันนี้ ' + thaiDate_(today_()), todayBubble_(svcToday_())));
+  }
 }
 
 function handlePostback_(ev) {
