@@ -201,6 +201,21 @@ function linkBubble_() {
   };
 }
 
+/** "นายเบญจรงค์ นุ่มวัฒนะ" → "ครูเบญจรงค์" (ตัดคำนำหน้าและนามสกุล) */
+const NAME_PREFIX_RE = /^(ว่าที่\s*(ร\.?\s*ต\.?|ร้อยตรี|ร\.?\s*ท\.?|ร้อยโท)(หญิง)?|นางสาว|น\.\s*ส\.|นาง|นาย|ดร\.|ด\.ต\.|ส\.อ\.|จ\.ส\.อ\.|ครู)\s*/;
+function teacherName_(name) {
+  let n = String(name || '').trim();
+  const words = function (t) { return t ? t.split(/\s+/).length : 0; };
+  for (let k = 0; k < 3; k++) {
+    const next = n.replace(NAME_PREFIX_RE, '');
+    // ไม่ตัดถ้าเป็นส่วนหนึ่งของชื่อจริง (เช่น "นายิกา") หรือจะเหลือแต่นามสกุล
+    if (next === n || !next || /^[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(next) ||
+      (words(n) >= 2 && words(next) < 2 && n.indexOf(' ') < n.length - next.length)) break;
+    n = next;
+  }
+  return 'ครู' + (n.split(/\s+/)[0] || String(name || '').trim());
+}
+
 /** การ์ดสรุปผู้ขอออกนอกสถานที่วันนี้ (อนุมัติแล้ว + รออนุมัติ) — 3 คอลัมน์: เวลา | ชื่อ-นามสกุล | เหตุผล */
 function todayBubble_(list) {
   const MAX = 15;
@@ -215,12 +230,12 @@ function todayBubble_(list) {
     };
   };
 
-  const rows = [row([{ text: 'เวลา' }, { text: 'ชื่อ-นามสกุล' }, { text: 'เหตุผล' }], { color: UI.MUTED, weight: 'bold' }),
+  const rows = [row([{ text: 'เวลา' }, { text: 'คุณครู' }, { text: 'เหตุผล' }], { color: UI.MUTED, weight: 'bold' }),
     { type: 'separator', color: UI.LINE }];
   list.slice(0, MAX).forEach(function (r) {
     rows.push(row([
       { text: dot(r.timeOut) + ' - ' + dot(r.timeBack) + ' น.', color: UI.NAVY, weight: 'bold' },
-      { text: r.name, weight: 'bold' },
+      { text: teacherName_(r.name), weight: 'bold' },
       { text: 'เนื่องจาก' + r.reason + ' ที่ ' + r.place, color: UI.MUTED },
     ]));
   });
