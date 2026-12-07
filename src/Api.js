@@ -3,32 +3,35 @@
  * ทุกฟังก์ชันคืน { ok, data } หรือ { ok:false, error }
  */
 
+// คำสั่งที่หน้าเว็บเรียกได้ (ชื่อฟังก์ชัน) — ค้นหาตอนเรียก เพื่อให้ไฟล์ที่ขาดไปไม่ทำให้ทุกคำสั่งล้ม
+const API_NAMES = [
+  'apiLogin', 'apiInit', 'apiSubmit', 'apiMine', 'apiCancel', 'apiReturn', 'apiToday',
+  'apiAdminRequests', 'apiAdminDecide', 'apiAdminCancel', 'apiAdminStaff', 'apiAdminSaveStaff',
+  'apiAdminResetCode', 'apiAdminUnlinkLine', 'apiAdminDeleteStaff',
+  'apiAdminGroups', 'apiAdminSetGroup', 'apiAdminRefreshGroups', 'apiAdminTestGroup', 'apiAdminRemoveGroup',
+];
+
 function handleApi_(name, args) {
-  const routes = {
-    apiLogin: apiLogin,
-    apiInit: apiInit,
-    apiSubmit: apiSubmit,
-    apiMine: apiMine,
-    apiCancel: apiCancel,
-    apiReturn: apiReturn,
-    apiToday: apiToday,
-    apiAdminRequests: apiAdminRequests,
-    apiAdminDecide: apiAdminDecide,
-    apiAdminCancel: apiAdminCancel,
-    apiAdminStaff: apiAdminStaff,
-    apiAdminSaveStaff: apiAdminSaveStaff,
-    apiAdminResetCode: apiAdminResetCode,
-    apiAdminUnlinkLine: apiAdminUnlinkLine,
-    apiAdminDeleteStaff: apiAdminDeleteStaff,
-    apiAdminGroups: apiAdminGroups,
-    apiAdminSetGroup: apiAdminSetGroup,
-    apiAdminRefreshGroups: apiAdminRefreshGroups,
-    apiAdminTestGroup: apiAdminTestGroup,
-    apiAdminRemoveGroup: apiAdminRemoveGroup,
-  };
-  const fn = routes[name];
-  if (!fn) return { ok: false, error: 'ไม่รู้จักคำสั่ง ' + name };
-  return fn.apply(null, Array.isArray(args) ? args : []);
+  if (API_NAMES.indexOf(name) < 0) return { ok: false, error: 'ไม่รู้จักคำสั่ง ' + name };
+  const fn = globalThis[name];
+  if (typeof fn !== 'function') {
+    return { ok: false, error: 'ระบบยังอัปเดตไม่ครบ (ไม่พบ ' + name + ') — ผู้ดูแลต้องคัดลอกไฟล์ใน src/ ให้ครบทุกไฟล์แล้ว Deploy เวอร์ชันใหม่' };
+  }
+  try {
+    return fn.apply(null, Array.isArray(args) ? args : []);
+  } catch (e) {
+    console.error(e && e.stack ? e.stack : e);
+    return { ok: false, error: 'เกิดข้อผิดพลาดของระบบ: ' + ((e && e.message) || e) };
+  }
+}
+
+/** ตรวจว่าไฟล์ในโปรเจกต์ครบ (แสดงใน doGet) */
+function missingParts_() {
+  const need = API_NAMES.concat(['notifyGroups_', 'rememberGroup_', 'push_', 'todayBubble_', 'diagnose', 'forwardEvents_']);
+  const missing = need.filter(function (n) { return typeof globalThis[n] !== 'function'; });
+  if (typeof CONFIG === 'undefined') missing.push('CONFIG (Config.js)');
+  if (typeof GROUP_COLS === 'undefined') missing.push('GROUP_COLS (Config.js เวอร์ชันใหม่)');
+  return missing;
 }
 
 function api_(fn) {

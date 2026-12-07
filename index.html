@@ -510,7 +510,7 @@
   };
 
   // ---------------- Server calls ----------------
-  var NET_ERR = 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+  var NET_ERR = 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ (ถ้าอินเทอร์เน็ตปกติ ผู้ดูแลระบบเปิดลิงก์ /exec ของ Apps Script เพื่อดูสถานะระบบ)';
   /** เรียก API บน Apps Script (ใช้ text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ซึ่ง Apps Script ไม่รองรับ) */
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
