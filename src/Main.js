@@ -10,9 +10,17 @@
  */
 
 function doGet() {
-  return ContentService.createTextOutput(
-    'API ระบบขอออกนอกสถานที่ ' + CONFIG.SCHOOL_NAME + ' ทำงานปกติ\nหน้าเว็บ: ' + webAppUrl_()
-  );
+  let text;
+  try {
+    const missing = missingParts_();
+    text = missing.length
+      ? '⚠️ โค้ดใน Apps Script ยังไม่ครบ ขาด: ' + missing.join(', ') +
+        '\nคัดลอกไฟล์ใน src/ ของ repo ให้ครบทุกไฟล์ แล้ว Deploy > Manage deployments > New version'
+      : '✅ API ระบบขอออกนอกสถานที่ ' + CONFIG.SCHOOL_NAME + ' ทำงานปกติ\nหน้าเว็บ: ' + webAppUrl_();
+  } catch (e) {
+    text = '⚠️ โค้ดผิดพลาด: ' + ((e && e.message) || e) + '\nตรวจว่าคัดลอกไฟล์ใน src/ ครบและถูกต้อง แล้ว Deploy เวอร์ชันใหม่';
+  }
+  return ContentService.createTextOutput(text);
 }
 
 function doPost(e) {
@@ -25,7 +33,13 @@ function doPost(e) {
   }
 
   // คำขอจากหน้าเว็บ (GitHub Pages) มี field "api"
-  if (body && body.api) return json_(handleApi_(body.api, body.args));
+  if (body && body.api) {
+    try {
+      return json_(handleApi_(body.api, body.args));
+    } catch (err) {
+      return json_({ ok: false, error: 'เกิดข้อผิดพลาดของระบบ: ' + ((err && err.message) || err) });
+    }
+  }
 
   // บันทึกว่าได้รับ webhook อะไรและทำอะไรไป (ดูผลได้ด้วยฟังก์ชัน diagnose)
   const trace = {
