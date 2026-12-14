@@ -142,7 +142,11 @@ function ok_() {
 const LINK_CMD_RE = /^(ลิงก์ขอออก|ลิงค์ขอออก|ขอออกนอกสถานที่)$/;
 const BIND_CMD_RE = /^ผูกบัญชี\s+(.+)$/;
 // พิมพ์ "ขออนุญาตออกนอกสถานที่" (ไม่มีรหัสคำขอ) → สรุปการออกนอกสถานที่วันนี้ + ปุ่มยื่นคำขอ
-const SUMMARY_CMD_RE = /^ขออนุญาตออกนอกสถานที่/;
+// รองรับคำลงท้าย (ครับ/ค่ะ/คะ ฯลฯ), เว้นวรรค, สะกด "ขออนุญาติ" และอักขระที่มองไม่เห็นจากการคัดลอก
+const SUMMARY_CMD_RE = /^ขออนุญาต[ิ]?ออกนอกสถานที่/;
+function isSummaryCmd_(text) {
+  return SUMMARY_CMD_RE.test(String(text || '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, ''));
+}
 
 /** event นี้เป็นของระบบขอออกนอกสถานที่หรือไม่ (ถ้าไม่ใช่ จะถูกส่งต่อให้ระบบเดิม) */
 function isLeaveEvent_(ev) {
@@ -151,7 +155,7 @@ function isLeaveEvent_(ev) {
   }
   if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text') return false;
   const text = ev.message.text.trim();
-  if (LINK_CMD_RE.test(text) || BIND_CMD_RE.test(text) || SUMMARY_CMD_RE.test(text)) return true;
+  if (LINK_CMD_RE.test(text) || BIND_CMD_RE.test(text) || isSummaryCmd_(text)) return true;
   const m = REQ_ID_RE.exec(text);
   return !!(m && findRequest_(m[0]));
 }
@@ -176,7 +180,7 @@ function handleEvent_(ev) {
   if (r) return reply_(token, requestFlex_(r));
 
   // 4) "ขออนุญาตออกนอกสถานที่" → สรุปผู้ออกนอกสถานที่วันนี้
-  if (SUMMARY_CMD_RE.test(text)) {
+  if (isSummaryCmd_(text)) {
     return reply_(token, flex_('ออกนอกสถานที่วันนี้ ' + thaiDate_(today_()), todayBubble_(svcToday_())));
   }
 }
