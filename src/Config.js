@@ -11,7 +11,7 @@
  *   AUTH_SECRET                (สร้างอัตโนมัติ) กุญแจเซ็น session ของหน้าเว็บ ลบค่านี้ = ทุกคนต้องเข้าสู่ระบบใหม่
  */
 const CONFIG = {
-  SCHOOL_NAME: 'โรงเรียนของเรา',
+  SCHOOL_NAME: 'โรงเรียนวัดปรีดาราม ( มณีศิริวรรณ )',
   WEB_URL: 'https://pdrweb-system.github.io/tempolary-leave/', // หน้าเว็บยื่นคำขอ (GitHub Pages) ใช้ในปุ่มของ Flex
   LINE_GROUP_NAME: 'กลุ่มบุคลากร', // ชื่อกลุ่ม LINE ที่มีบอตอยู่ (หน้าเว็บบอกผู้ขอว่าต้องส่งเข้ากลุ่มไหน)
   TIMEZONE: 'Asia/Bangkok',
