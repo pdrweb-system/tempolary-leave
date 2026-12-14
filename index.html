@@ -1263,19 +1263,21 @@
 
   function adminGroupsView(A) {
     if (!A.groups) return skeleton();
-    var d = A.groups, q = d.quota, html = '';
+    var d = A.groups, html = '';
     var on = d.groups.filter(function (g) { return g.notify; });
     html += '<p class="callout">เมื่อครูกดบันทึกคำขอ บอตจะส่งการ์ดคำขอ (พร้อมปุ่มอนุมัติ) เข้า<b>ทุกกลุ่มที่เปิดไว้</b>โดยอัตโนมัติ' +
       (on.length ? ' · ตอนนี้เปิด ' + on.length + ' กลุ่ม' : ' · ตอนนี้ยังไม่ได้เปิดกลุ่มใด ครูต้องกดแชร์เข้ากลุ่มเอง') + '</p>';
-    if (q) {
+    var multi = (d.bots || []).length > 1;
+    (d.bots || []).forEach(function (q) {
+      if (q.used == null) return;
       var pct = q.limit ? Math.min(100, Math.round(q.used / q.limit * 100)) : 0;
-      html += '<div class="card"><div class="section-title" style="margin:0">' + icon('send') + 'โควตาข้อความ LINE เดือนนี้</div>' +
+      html += '<div class="card"><div class="section-title" style="margin:0">' + icon('send') + 'โควตาข้อความเดือนนี้' + (multi ? ' · ' + esc(q.name) : '') + '</div>' +
         (q.limit
           ? '<div class="quota-bar" role="progressbar" aria-label="โควตาที่ใช้ไป" aria-valuemin="0" aria-valuemax="' + q.limit + '" aria-valuenow="' + q.used + '"><i class="' + (pct >= 80 ? 'warn' : '') + '" style="width:' + pct + '%"></i></div>' +
             '<div class="hint">ใช้ไป ' + q.used + ' / ' + q.limit + ' ข้อความ (' + pct + '%) · ส่งเข้ากลุ่มนับตามจำนวนสมาชิก เช่น กลุ่ม 40 คน = 40 ข้อความต่อคำขอ</div>'
           : '<div class="hint">ใช้ไป ' + q.used + ' ข้อความ (แพ็กเกจไม่จำกัดจำนวน)</div>') +
       '</div>';
-    }
+    });
     html += '<div class="page-head" style="margin-top:var(--space-4)"><h2 style="font-size:17px">เลือกกลุ่มที่แจ้งเตือน</h2>' +
       '<button class="btn btn-outline btn-sm" type="button" id="ag-refresh">' + icon('refresh') + 'ตรวจสอบกลุ่ม</button></div>';
     if (!d.groups.length) {
@@ -1286,7 +1288,8 @@
       return '<article class="card"><div class="group-row">' +
         '<span class="avatar" aria-hidden="true">' + icon('users') + '</span>' +
         '<div><b id="g-' + id + '">' + esc(g.name) + '</b><small>' +
-          (g.left ? 'บอตไม่ได้อยู่ในกลุ่มนี้แล้ว' : g.notify ? 'แจ้งเตือนคำขอใหม่' : 'ไม่แจ้งเตือน') + '</small></div>' +
+          (g.left ? 'บอตไม่ได้อยู่ในกลุ่มนี้แล้ว' : g.notify ? 'แจ้งเตือนคำขอใหม่' : 'ไม่แจ้งเตือน') +
+          (multi ? ' · ' + esc(g.botName) + (g.bot ? ' (แจ้งให้ทราบ ไม่มีปุ่มอนุมัติ)' : '') : '') + '</small></div>' +
         '<label class="switch"><input type="checkbox" role="switch" data-group-toggle="' + id + '" aria-labelledby="g-' + id + '"' +
           (g.notify ? ' checked' : '') + (g.left ? ' disabled' : '') + '><span></span></label>' +
         '</div><div class="more-row">' +
