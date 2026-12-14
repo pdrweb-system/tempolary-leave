@@ -10,6 +10,7 @@
  *   RELAY_KEY                  (ไม่บังคับ) รหัสลับที่ Cloudflare Worker แนบมา (?relay=...) ตั้งแล้วจะรับ webhook เฉพาะที่ผ่าน Worker
  *   LINE_CHANNEL_ACCESS_TOKEN_2 (ไม่บังคับ) token ของบอตตัวที่ 2 สำหรับ push แจ้งเตือนเข้ากลุ่มอื่น
  *                              (ตั้ง Webhook URL ของบอตนั้นเป็น .../exec?bot=2) มีได้ถึง _9
+ *   FORWARD_WEBHOOK_URL_2 + LINE_CHANNEL_SECRET_2 (ไม่บังคับ) webhook เดิมของบอตตัวที่ 2 — ส่งต่อทุก event ไปให้
  *   AUTH_SECRET                (สร้างอัตโนมัติ) กุญแจเซ็น session ของหน้าเว็บ ลบค่านี้ = ทุกคนต้องเข้าสู่ระบบใหม่
  */
 const CONFIG = {

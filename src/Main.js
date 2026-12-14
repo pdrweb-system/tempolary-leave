@@ -41,17 +41,26 @@ function doPost(e) {
     }
   }
 
-  // webhook ของบอตเสริม (…/exec?bot=2): ใช้แค่จดจำกลุ่มที่บอตนั้นอยู่ สำหรับ push แจ้งเตือน ไม่ตอบ ไม่ส่งต่อ
+  // webhook ของบอตเสริม (…/exec?bot=2): จดจำกลุ่มที่บอตนั้นอยู่ (สำหรับ push แจ้งเตือน) ไม่ตอบอะไร
+  // และส่งต่อทุก event ให้ระบบเดิมของบอตนั้น (FORWARD_WEBHOOK_URL_2) ถ้าตั้งไว้
   const extraBot = e.parameter && e.parameter.bot;
   if (extraBot) {
     const bt = { at: nowText_(), events: (body.events || []).map(function (ev) { return ev.type + (ev.source ? ' [' + ev.source.type + ']' : ''); }) };
     if (!/^[2-9]$/.test(extraBot) || !getProp_(botTokenProp_(extraBot))) {
       bt.result = 'บอต ' + extraBot + ': ยังไม่ได้ตั้ง ' + botTokenProp_(extraBot);
     } else {
-      (body.events || []).forEach(function (ev) {
+      // Apps Script ตอบ LINE เป็น 302 ถ้าเปิด redelivery ไว้ LINE จะส่งซ้ำ → ทิ้ง event ที่ส่งซ้ำ ไม่ให้ระบบเดิมทำงานซ้ำ
+      const evs = (body.events || []).filter(function (ev) { return !(ev.deliveryContext && ev.deliveryContext.isRedelivery); });
+      if (body.events && body.events.length && !evs.length) {
+        bt.result = 'บอต ' + extraBot + ': ข้าม event ที่ LINE ส่งซ้ำ';
+      } else {
+        // ส่งต่อก่อน ให้ระบบเดิมได้รับเร็วที่สุด
+        bt.forward = forwardEvents_(body.destination, evs, extraBot);
+      }
+      evs.forEach(function (ev) {
         try { rememberGroup_(ev, extraBot); } catch (err) { bt.error = (err && err.message) || String(err); }
       });
-      bt.result = 'บอต ' + extraBot + ': บันทึกกลุ่มแล้ว';
+      if (!bt.result) bt.result = 'บอต ' + extraBot + ': บันทึกกลุ่มแล้ว · ' + bt.forward;
     }
     try { PropertiesService.getScriptProperties().setProperty('DIAG_LAST_WEBHOOK_BOT', JSON.stringify(bt)); } catch (err) { /* ignore */ }
     return ok_();
