@@ -221,6 +221,9 @@
   .req-id { font-size: 12px; color: var(--muted-fg); margin-top: var(--space-2); font-variant-numeric: tabular-nums; }
   .req-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--muted); }
   .req-actions .btn { flex: 1; }
+  .copy-hint { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--muted); color: var(--secondary); font-size: 14px; font-weight: 600; }
+  .copy-hint svg { width: 16px; height: 16px; }
+  .copy-hint + .req-actions { border-top: 0; margin-top: var(--space-2); padding-top: 0; }
   .who { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
   .who b { display: block; font-size: 16px; line-height: 1.3; }
   .who small { color: var(--muted-fg); font-size: 13px; }
@@ -916,7 +919,8 @@
     else if (r.status === 'อนุมัติ' && r.canReturn) label = 'อนุมัติ · อยู่นอกโรงเรียน';
     var actions = '';
     if (!opts.hideActions && (r.canCancel || r.canReturn)) {
-      actions = '<div class="req-actions" style="flex-wrap:wrap">' +
+      actions = (r.canCancel ? '<p class="copy-hint">' + icon('chat') + 'กดปุ่มคัดลอกเพื่อแจ้งในไลน์กลุ่ม</p>' : '') +
+        '<div class="req-actions" style="flex-wrap:wrap">' +
         (r.canReturn ? '<button class="btn btn-primary" type="button" data-act="return" data-id="' + esc(r.id) + '">' + icon('home') + 'แจ้งกลับถึงโรงเรียน</button>' : '') +
         (r.canCancel ? '<button class="btn btn-outline" type="button" data-act="cancel" data-id="' + esc(r.id) + '">' + icon('x') + 'ยกเลิก</button>' +
           '<button class="btn btn-outline" type="button" data-act="copy" data-id="' + esc(r.id) + '">' + icon('copy') + 'คัดลอก</button>' : '') +
