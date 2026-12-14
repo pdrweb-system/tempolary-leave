@@ -376,6 +376,7 @@
   .quota-bar i.warn { background: var(--danger); }
   .callout.warn { background: var(--st-pending-bg); color: var(--st-pending-fg); }
 
+  .code-format { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 6px; background: var(--chip-on-bg); color: var(--chip-on-fg); font-weight: 700; letter-spacing: .02em; }
   .input-code::placeholder { letter-spacing: normal; font-size: 16px; }
 </style>
 </head>
@@ -655,7 +656,7 @@
     $('#main').innerHTML = '<div class="login">' +
       emptyState('lock', 'เข้าสู่ระบบ', 'กรอกรหัสเข้าใช้งานที่ได้รับจากผู้ดูแลระบบ') +
       '<form id="login-form" class="card" novalidate>' +
-        '<div class="field"><label for="code">รหัสเข้าใช้งาน</label>' +
+        '<div class="field"><label for="code">รหัสเข้าใช้งาน <strong class="code-format">วว/ดด/ปป</strong></label>' +
           '<div class="pw"><input class="input input-code" id="code" name="code" type="password" required ' +
             (numeric ? 'inputmode="numeric" pattern="[0-9]*" ' : '') +
             'autocomplete="current-password" enterkeyhint="go" maxlength="32" placeholder="รหัส ' + (numeric ? '6 หลัก' : '') + '" aria-describedby="code-err code-hint">' +
