@@ -377,6 +377,11 @@
   .callout.warn { background: var(--st-pending-bg); color: var(--st-pending-fg); }
 
   .code-format { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 6px; background: var(--chip-on-bg); color: var(--chip-on-fg); font-weight: 700; letter-spacing: .02em; }
+  /* ---------- SweetAlert2 ---------- */
+  .swal2-popup { font-family: inherit !important; border-radius: 18px !important; }
+  .swal2-title { font-size: 22px !important; }
+  .swal2-html-container { font-size: 16px !important; }
+
   .input-code::placeholder { letter-spacing: normal; font-size: 16px; }
 </style>
 </head>
@@ -438,6 +443,7 @@
     </div>
   </dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.27/dist/sweetalert2.all.min.js" defer></script>
 <!-- โหลด config.js ใหม่ทุกครั้ง (กันเบราว์เซอร์/LINE จำไฟล์เก่าไว้) -->
 <script>document.write('<script src="config.js?v=' + Date.now() + '"><\/script>');</script>
 <noscript>ต้องเปิดใช้ JavaScript</noscript>
@@ -857,16 +863,31 @@
     $('#form-error').innerHTML = '';
     if (!payload) return;
     var btn = $('#submit');
+    var swal = window.Swal;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>กำลังบันทึก…';
+    if (swal) {
+      swal.fire({
+        title: 'กำลังส่งคำขอ', text: 'กรุณารอสักครู่…', theme: 'auto',
+        allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+        didOpen: function () { swal.showLoading(); }
+      });
+    }
     api('apiSubmit', payload).then(function (r) {
       S.form = null;
-      S.submitted = r;
+      S.submitted = null;
       S.mine = null; S.today = null;
-      render();
-      window.scrollTo(0, 0);
-      $('#share').focus();
+      var n = r.notified || { sent: [], failed: [] };
+      var msg = n.sent.length ? 'แจ้งเข้ากลุ่ม LINE แล้ว: ' + n.sent.join(', ')
+        : 'กดปุ่ม "คัดลอก" ในหน้าคำขอของฉัน แล้ววางในกลุ่ม LINE เพื่อแจ้งผู้บริหาร';
+      if (n.failed.length) msg += '\nแจ้งไม่สำเร็จ: ' + n.failed.map(function (f) { return f.name; }).join(', ');
+      if (!swal) { toast('ส่งคำขอ ' + r.id + ' แล้ว'); go('mine'); return; }
+      swal.fire({
+        icon: 'success', title: 'ส่งคำขอเรียบร้อย', text: 'รหัส ' + r.id + ' · ' + msg, theme: 'auto',
+        confirmButtonText: 'ดูคำขอของฉัน', confirmButtonColor: '#2563EB', timer: 2500, timerProgressBar: true
+      }).then(function () { go('mine'); });
     }).catch(function (e) {
+      if (swal) swal.close();
       btn.disabled = false;
       btn.innerHTML = icon('send') + 'บันทึกคำขอ';
       $('#form-error').innerHTML = '<div class="form-error">' + icon('alert') + '<span>' + esc(e.message) + '</span></div>';
