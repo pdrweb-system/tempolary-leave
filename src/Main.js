@@ -41,6 +41,22 @@ function doPost(e) {
     }
   }
 
+  // webhook ของบอตเสริม (…/exec?bot=2): ใช้แค่จดจำกลุ่มที่บอตนั้นอยู่ สำหรับ push แจ้งเตือน ไม่ตอบ ไม่ส่งต่อ
+  const extraBot = e.parameter && e.parameter.bot;
+  if (extraBot) {
+    const bt = { at: nowText_(), events: (body.events || []).map(function (ev) { return ev.type + (ev.source ? ' [' + ev.source.type + ']' : ''); }) };
+    if (!/^[2-9]$/.test(extraBot) || !getProp_(botTokenProp_(extraBot))) {
+      bt.result = 'บอต ' + extraBot + ': ยังไม่ได้ตั้ง ' + botTokenProp_(extraBot);
+    } else {
+      (body.events || []).forEach(function (ev) {
+        try { rememberGroup_(ev, extraBot); } catch (err) { bt.error = (err && err.message) || String(err); }
+      });
+      bt.result = 'บอต ' + extraBot + ': บันทึกกลุ่มแล้ว';
+    }
+    try { PropertiesService.getScriptProperties().setProperty('DIAG_LAST_WEBHOOK_BOT', JSON.stringify(bt)); } catch (err) { /* ignore */ }
+    return ok_();
+  }
+
   // บันทึกว่าได้รับ webhook อะไรและทำอะไรไป (ดูผลได้ด้วยฟังก์ชัน diagnose)
   const trace = {
     at: nowText_(),

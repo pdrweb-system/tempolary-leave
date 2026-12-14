@@ -8,6 +8,8 @@
  *   FORWARD_WEBHOOK_URL        (ไม่บังคับ) webhook เดิมของระบบอื่นที่ใช้บอตตัวเดียวกัน — event อื่นจะถูกส่งต่อไปที่นี่
  *   LINE_CHANNEL_SECRET        (จำเป็นถ้าส่งต่อ) Channel secret ใช้เซ็น X-Line-Signature ให้ระบบเดิม
  *   RELAY_KEY                  (ไม่บังคับ) รหัสลับที่ Cloudflare Worker แนบมา (?relay=...) ตั้งแล้วจะรับ webhook เฉพาะที่ผ่าน Worker
+ *   LINE_CHANNEL_ACCESS_TOKEN_2 (ไม่บังคับ) token ของบอตตัวที่ 2 สำหรับ push แจ้งเตือนเข้ากลุ่มอื่น
+ *                              (ตั้ง Webhook URL ของบอตนั้นเป็น .../exec?bot=2) มีได้ถึง _9
  *   AUTH_SECRET                (สร้างอัตโนมัติ) กุญแจเซ็น session ของหน้าเว็บ ลบค่านี้ = ทุกคนต้องเข้าสู่ระบบใหม่
  */
 const CONFIG = {
@@ -46,8 +48,8 @@ const USER_COLS = { name: 0, position: 1, role: 2, userId: 3, code: 4 };
 const USER_HEADERS = ['ชื่อ-สกุล', 'ตำแหน่ง', 'สิทธิ์', 'LINE userId (เฉพาะผู้อนุมัติ)', 'รหัสเข้าใช้งาน'];
 
 // กลุ่ม LINE ที่บอตอยู่ (บันทึกอัตโนมัติเมื่อมีข้อความในกลุ่ม) — แอดมินเลือกกลุ่มที่จะแจ้งเตือนในหน้าจัดการ
-const GROUP_COLS = { groupId: 0, name: 1, notify: 2, status: 3, updatedAt: 4 };
-const GROUP_HEADERS = ['LINE groupId', 'ชื่อกลุ่ม', 'แจ้งเตือนคำขอใหม่', 'สถานะ', 'อัปเดตเมื่อ'];
+const GROUP_COLS = { groupId: 0, name: 1, notify: 2, status: 3, updatedAt: 4, bot: 5 };
+const GROUP_HEADERS = ['LINE groupId', 'ชื่อกลุ่ม', 'แจ้งเตือนคำขอใหม่', 'สถานะ', 'อัปเดตเมื่อ', 'บอต (ว่าง = บอตหลัก)'];
 const GROUP_STATUS = { IN: 'อยู่ในกลุ่ม', LEFT: 'ออกจากกลุ่มแล้ว' };
 
 const REQ_COLS = {

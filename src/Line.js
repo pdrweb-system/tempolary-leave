@@ -33,9 +33,9 @@ function reply_(replyToken, messages) {
  * ส่งข้อความด้วย Push API (ใช้โควตาข้อความของ OA — ส่งเข้ากลุ่มนับตามจำนวนสมาชิกในกลุ่ม)
  * คืน { ok, code, error } ไม่ throw
  */
-function push_(to, messages) {
-  const token = getProp_('LINE_CHANNEL_ACCESS_TOKEN');
-  if (!token) return { ok: false, code: 0, error: 'ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN' };
+function push_(to, messages, bot) {
+  const token = getProp_(botTokenProp_(bot));
+  if (!token) return { ok: false, code: 0, error: 'ยังไม่ได้ตั้งค่า ' + botTokenProp_(bot) };
   const list = (Array.isArray(messages) ? messages : [messages])
     .map(function (m) { return typeof m === 'string' ? { type: 'text', text: m } : m; })
     .slice(0, 5);
@@ -55,9 +55,35 @@ function push_(to, messages) {
   return { ok: false, code: code, error: msg };
 }
 
+/**
+ * บอตหลัก (bot = '') ใช้ LINE_CHANNEL_ACCESS_TOKEN
+ * บอตเสริมสำหรับ push แจ้งเตือน (bot = '2'..'9') ใช้ LINE_CHANNEL_ACCESS_TOKEN_2 .. _9
+ */
+function botTokenProp_(bot) {
+  return bot ? 'LINE_CHANNEL_ACCESS_TOKEN_' + bot : 'LINE_CHANNEL_ACCESS_TOKEN';
+}
+
+/** บอตที่ตั้งค่า token ไว้ ['', '2', ...] */
+function configuredBots_() {
+  const props = PropertiesService.getScriptProperties();
+  return ['', '2', '3', '4', '5', '6', '7', '8', '9'].filter(function (b) { return !!props.getProperty(botTokenProp_(b)); });
+}
+
+/** ชื่อบอต (จาก LINE, จำไว้ 6 ชม.) */
+function botName_(bot) {
+  const cache = CacheService.getScriptCache();
+  const key = 'botname:' + (bot || '1');
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const info = lineGet_('/info', bot);
+  const name = (info && info.displayName) || (bot ? 'บอต ' + bot : 'บอตหลัก');
+  cache.put(key, name, 21600);
+  return name;
+}
+
 /** GET ข้อมูลจาก LINE API (คืน null ถ้าไม่สำเร็จ) */
-function lineGet_(path) {
-  const token = getProp_('LINE_CHANNEL_ACCESS_TOKEN');
+function lineGet_(path, bot) {
+  const token = getProp_(botTokenProp_(bot));
   if (!token) return null;
   const res = UrlFetchApp.fetch(LINE_API + path, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) return null;
